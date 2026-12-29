@@ -46,7 +46,7 @@
     <!-- Playable canvas stage -->
     <main id="stage">
       <div id="game-frame">
-        <canvas id="game-canvas" width="1280" height="720"></canvas>
+        <canvas id="game-canvas" width="960" height="560"></canvas>
 
         <!-- Title Overlay -->
         <div id="title-overlay" class="overlay">
@@ -133,6 +133,17 @@
 
       var canvas = document.getElementById("game-canvas");
       var ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+
+      // Crisp 480×280 offscreen pixel buffer (20×20 art pixels per 40×40 world tile)
+      var PIXEL_W = 480;
+      var PIXEL_H = 280;
+      var PIXEL_SCALE = PIXEL_W / 960; // 0.5x world -> pixel buffer, 2x nearest-neighbor up
+      var pixelCanvas = document.createElement("canvas");
+      pixelCanvas.width = PIXEL_W;
+      pixelCanvas.height = PIXEL_H;
+      var pctx = pixelCanvas.getContext("2d");
+      pctx.imageSmoothingEnabled = false;
 
       // HUD elements
       var healthBar = document.getElementById("health-bar");
@@ -416,49 +427,71 @@
       }
 
       function render(nowSec) {
-        Level.drawLevel(ctx, level, nowSec);
+        // Render world onto the 480×280 offscreen pixel buffer with integer-aligned coords
+        pctx.save();
+        pctx.setTransform(1, 0, 0, 1, 0, 0);
+        pctx.imageSmoothingEnabled = false;
+        pctx.clearRect(0, 0, PIXEL_W, PIXEL_H);
 
-        // Shadow enemies
+        // Scale 960×560 world space into 480×280 pixel buffer (20×20 px per tile)
+        var sx = PIXEL_W / level.width;
+        var sy = PIXEL_H / level.height;
+        pctx.scale(sx, sy);
+
+        Level.drawLevel(pctx, level, nowSec);
+
+        // Shadow enemies (integer-aligned positions)
         for (var i = 0; i < level.enemies.length; i++) {
           var en = level.enemies[i];
-          ctx.save();
-          ctx.translate(en.x, en.y);
-          ctx.fillStyle = en.stunned > 0.35 ? "#6366f1" : "#11131b";
-          ctx.beginPath();
-          ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = en.stunned > 0.35 ? "#c7d2fe" : "#ef4444";
-          ctx.lineWidth = 2;
-          ctx.stroke();
+          var ex = Math.round(en.x);
+          var ey = Math.round(en.y);
+          pctx.save();
+          pctx.translate(ex, ey);
+          pctx.fillStyle = en.stunned > 0.35 ? "#6366f1" : "#11131b";
+          pctx.beginPath();
+          pctx.arc(0, 0, Math.round(en.radius), 0, Math.PI * 2);
+          pctx.fill();
+          pctx.strokeStyle = en.stunned > 0.35 ? "#c7d2fe" : "#ef4444";
+          pctx.lineWidth = 2;
+          pctx.stroke();
 
-          ctx.fillStyle = en.stunned > 0.35 ? "#e0e7ff" : "#f87171";
-          ctx.beginPath();
-          ctx.arc(-5, -3, 2.2, 0, Math.PI * 2);
-          ctx.arc(5, -3, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          pctx.fillStyle = en.stunned > 0.35 ? "#e0e7ff" : "#f87171";
+          pctx.beginPath();
+          pctx.arc(-5, -3, 2, 0, Math.PI * 2);
+          pctx.arc(5, -3, 2, 0, Math.PI * 2);
+          pctx.fill();
+          pctx.restore();
         }
 
-        // Watchman player
+        // Watchman player (integer-aligned position)
         if (player) {
-          ctx.save();
-          ctx.translate(player.x, player.y);
-          ctx.rotate(player.angle);
+          var px = Math.round(player.x);
+          var py = Math.round(player.y);
+          pctx.save();
+          pctx.translate(px, py);
+          pctx.rotate(player.angle);
 
-          ctx.fillStyle = hitCooldown > 0.55 ? "#fca5a5" : "#334155";
-          ctx.beginPath();
-          ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = "#f0b95a";
-          ctx.lineWidth = 2;
-          ctx.stroke();
+          pctx.fillStyle = hitCooldown > 0.55 ? "#fca5a5" : "#334155";
+          pctx.beginPath();
+          pctx.arc(0, 0, Math.round(player.radius), 0, Math.PI * 2);
+          pctx.fill();
+          pctx.strokeStyle = "#f0b95a";
+          pctx.lineWidth = 2;
+          pctx.stroke();
 
-          ctx.fillStyle = player.flashlightOn ? "#fde68a" : "#64748b";
-          ctx.fillRect(player.radius - 4, -4, 9, 8);
-          ctx.restore();
+          pctx.fillStyle = player.flashlightOn ? "#fde68a" : "#64748b";
+          pctx.fillRect(Math.round(player.radius) - 4, -4, 9, 8);
+          pctx.restore();
 
-          Lighting.renderLighting(ctx, lighting, level, player, nowSec);
+          Lighting.renderLighting(pctx, lighting, level, player, nowSec);
         }
+
+        pctx.restore();
+
+        // Blit 480×280 pixel buffer onto main 960×560 canvas (nearest-neighbor)
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(pixelCanvas, 0, 0, PIXEL_W, PIXEL_H, 0, 0, canvas.width, canvas.height);
       }
 
       // Clamped-dt requestAnimationFrame loop
