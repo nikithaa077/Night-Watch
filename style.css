@@ -133,6 +133,40 @@ body {
   border-color: var(--border);
 }
 
+/* Compact tutorial instruction checklist */
+.tutorial-box {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  background: rgba(8, 13, 24, 0.8);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text);
+  pointer-events: none;
+  max-width: 245px;
+}
+
+.tutorial-box.hidden {
+  display: none;
+}
+
+.tutorial-box .tut-title {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.tutorial-box .tut-step.done {
+  color: var(--ok);
+  text-decoration: line-through;
+}
+
 /* Playable canvas stage, completely clear of the top HUD bar */
 #stage {
   position: relative;

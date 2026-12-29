@@ -68,6 +68,13 @@
       <div id="game-frame">
         <canvas id="game-canvas" width="960" height="560"></canvas>
 
+        <!-- Compact Tutorial Checklist (Level 1 / Tutorial Night) -->
+        <div id="tutorial-box" class="tutorial-box hidden">
+          <div class="tut-title">Tutorial Night · 01:05</div>
+          <div id="tut-step-1" class="tut-step">[ ] 1. Defend camp with Flashlight / Flare</div>
+          <div id="tut-step-2" class="tut-step">[ ] 2. Gather &amp; use Wood/Fuel/Repair [E]</div>
+        </div>
+
         <!-- Title Overlay -->
         <div id="title-overlay" class="overlay">
           <div class="card">
@@ -178,6 +185,9 @@
       var invWoodEl = document.getElementById("inv-wood");
       var invFuelEl = document.getElementById("inv-fuel");
       var invRepairEl = document.getElementById("inv-repair");
+      var tutorialBox = document.getElementById("tutorial-box");
+      var tutStep1El = document.getElementById("tut-step-1");
+      var tutStep2El = document.getElementById("tut-step-2");
       var levelIndicatorEl = document.getElementById("level-indicator");
       var brazierCountEl = document.getElementById("brazier-count");
       var shiftTimerEl = document.getElementById("shift-timer");
@@ -224,6 +234,9 @@
       var flares = []; // { x, y, radius, maxRadius, alpha }
       var inv = { wood: 1, fuel: 1, repair: 1 };
       var pickups = [];
+      var tutStep1Done = false;
+      var tutStep2Done = false;
+      var tutorialTimer = 65; // 1:05 tutorial night
       var elapsed = 0;
       var lastTime = 0;
       var hitCooldown = 0;
@@ -246,7 +259,15 @@
       function loadLevel(levelNum) {
         currentLevel = levelNum;
         level = Level.createDefaultLevel();
-        level.enemies = Enemies.createWave(levelNum);
+        if (levelNum === 1) {
+          // Tutorial night: one target at a time
+          level.enemies = [Enemies.createEnemy("stalker", 100, 120, 0.85)];
+          tutStep1Done = false;
+          tutStep2Done = false;
+          tutorialTimer = 65;
+        } else {
+          level.enemies = Enemies.createWave(levelNum);
+        }
 
         player = Player.createPlayer(level.spawn.x, level.spawn.y);
         campHp = 100;
@@ -294,7 +315,17 @@
           if (level.braziers[i].lit) litCount++;
         }
         brazierCountEl.textContent = litCount + " / " + level.braziers.length;
-        shiftTimerEl.textContent = formatTime(elapsed);
+        shiftTimerEl.textContent =
+          currentLevel === 1 ? formatTime(tutorialTimer) : formatTime(elapsed);
+
+        var showTut = currentLevel === 1 && state === STATES.PLAYING;
+        tutorialBox.classList.toggle("hidden", !showTut);
+        if (showTut) {
+          tutStep1El.textContent = (tutStep1Done ? "[x] " : "[ ] ") + "1. Defend camp with Flashlight / Flare";
+          tutStep1El.classList.toggle("done", tutStep1Done);
+          tutStep2El.textContent = (tutStep2Done ? "[x] " : "[ ] ") + "2. Gather & use Wood/Fuel/Repair [E]";
+          tutStep2El.classList.toggle("done", tutStep2Done);
+        }
       }
 
       function startNewGame() {
@@ -319,8 +350,24 @@
         elapsed += dt;
         if (hitCooldown > 0) hitCooldown -= dt;
 
-        // Fuel burns slowly over time; scale campfire light radius dynamically
-        campFuel = Math.max(0, campFuel - 2.4 * dt);
+        // Fuel burns gently during tutorial night (1.2/s), faster later (2.4/s)
+        var fuelBurnRate = currentLevel === 1 ? 1.2 : 2.4;
+        campFuel = Math.max(0, campFuel - fuelBurnRate * dt);
+
+        if (currentLevel === 1) {
+          tutorialTimer = Math.max(0, tutorialTimer - dt);
+          var allBanished = level.enemies.every(function (e) { return e.banished; });
+          if (allBanished && !tutStep1Done) {
+            tutStep1Done = true;
+          }
+          if ((tutStep1Done && tutStep2Done) || tutorialTimer <= 0) {
+            updateHud();
+            levelCompleteMessage.textContent =
+              "Tutorial Night complete! Ready for the full forest watch.";
+            transitionTo(STATES.LEVEL_COMPLETE);
+            return;
+          }
+        }
         if (level.staticLights && level.staticLights[0]) {
           var scale = 0.35 + (campFuel / 100) * 0.65;
           level.staticLights[0].radius = Math.round(140 * scale);
@@ -612,13 +659,16 @@
           inv.wood--;
           campHp = Math.min(100, campHp + 20);
           campFuel = Math.min(100, campFuel + 12);
+          if (currentLevel === 1) tutStep2Done = true;
         } else if (slot === "fuel" && inv.fuel > 0) {
           inv.fuel--;
           campFuel = Math.min(100, campFuel + 34);
+          if (currentLevel === 1) tutStep2Done = true;
         } else if (slot === "repair" && inv.repair > 0) {
           inv.repair--;
           player.flashlightEnergy = 100;
           player.flashlightOverheated = false;
+          if (currentLevel === 1) tutStep2Done = true;
         }
       }
 
