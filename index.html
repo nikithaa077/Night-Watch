@@ -92,8 +92,10 @@
               <span><strong>Hold E</strong> — Relight Brazier</span>
               <span><strong>P / Esc</strong> — Pause</span>
             </div>
+            <div id="level-select" class="level-select" aria-label="Select level"></div>
             <div class="card-actions">
               <button id="start-btn" class="btn" type="button">Begin Shift</button>
+              <button id="reset-progress-btn" class="btn secondary" type="button">Reset</button>
             </div>
           </div>
         </div>
@@ -218,6 +220,62 @@
 
       var MAX_DT = 0.05; // Clamp frame delta to 50ms
       var TOTAL_LEVELS = 3;
+
+      var STORAGE_KEY = "nightWatchProgress";
+      var progress = loadProgress();
+
+      function loadProgress() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var data = JSON.parse(raw);
+            return {
+              unlocked: Math.min(TOTAL_LEVELS, Math.max(1, Number(data.unlocked) || 1)),
+              completed: Array.isArray(data.completed) ? data.completed : [],
+            };
+          }
+        } catch (e) {}
+        return { unlocked: 1, completed: [] };
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+        } catch (e) {}
+      }
+
+      function markLevelCompleted(levelNum) {
+        if (progress.completed.indexOf(levelNum) === -1) {
+          progress.completed.push(levelNum);
+        }
+        if (levelNum < TOTAL_LEVELS && progress.unlocked < levelNum + 1) {
+          progress.unlocked = levelNum + 1;
+        }
+        saveProgress();
+        renderLevelSelect();
+      }
+
+      var levelSelectEl = document.getElementById("level-select");
+      function renderLevelSelect() {
+        if (!levelSelectEl) return;
+        levelSelectEl.innerHTML = "";
+        for (var i = 1; i <= TOTAL_LEVELS; i++) {
+          (function (lvl) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            var isUnlocked = lvl <= progress.unlocked;
+            var isDone = progress.completed.indexOf(lvl) !== -1;
+            btn.className = "lvl-btn" + (isDone ? " completed" : "");
+            btn.disabled = !isUnlocked;
+            btn.textContent = "LVL " + lvl + (isDone ? " ★" : isUnlocked ? "" : " 🔒");
+            btn.addEventListener("click", function () {
+              loadLevel(lvl);
+              transitionTo(STATES.PLAYING);
+            });
+            levelSelectEl.appendChild(btn);
+          })(i);
+        }
+      }
 
       var state = STATES.TITLE;
       var currentLevel = 1;
@@ -400,6 +458,7 @@
             tutStep1Done = true;
           }
           if ((tutStep1Done && tutStep2Done) || tutorialTimer <= 0) {
+            markLevelCompleted(1);
             updateHud();
             levelCompleteMessage.textContent =
               "Tutorial Night complete! Ready for the full forest watch.";
@@ -498,6 +557,7 @@
         }
 
         if (litCount === level.braziers.length) {
+          markLevelCompleted(currentLevel);
           updateHud();
           if (currentLevel < TOTAL_LEVELS) {
             levelCompleteMessage.textContent =
@@ -921,6 +981,11 @@
       // UI buttons
       pauseBtn.addEventListener("click", togglePause);
       document.getElementById("start-btn").addEventListener("click", startNewGame);
+      document.getElementById("reset-progress-btn").addEventListener("click", function () {
+        progress = { unlocked: 1, completed: [] };
+        saveProgress();
+        renderLevelSelect();
+      });
       document.getElementById("resume-btn").addEventListener("click", togglePause);
       document.getElementById("pause-restart-btn").addEventListener("click", startNewGame);
       document.getElementById("next-level-btn").addEventListener("click", startNextLevel);
@@ -928,6 +993,7 @@
       document.getElementById("gameover-restart-btn").addEventListener("click", startNewGame);
 
       loadLevel(1);
+      renderLevelSelect();
       transitionTo(STATES.TITLE);
       lastTime = performance.now();
       requestAnimationFrame(loop);
