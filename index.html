@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Night Watch</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-frame">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- In-game HUD -->
+      <div id="hud">
+        <div class="hud-row">
+          <div class="hud-chip">
+            <span>HP</span>
+            <div class="bar-wrap"><div id="health-bar" class="bar-fill"></div></div>
+            <span>STAM</span>
+            <div class="bar-wrap"><div id="stamina-bar" class="bar-fill"></div></div>
+          </div>
+
+          <div class="hud-chip">
+            <span>BRAZIERS</span>
+            <strong id="brazier-count">0 / 4</strong>
+            <span>SHIFT</span>
+            <strong id="shift-timer">00:00</strong>
+          </div>
+        </div>
+
+        <div class="hud-row">
+          <div class="hud-hint">
+            <kbd>WASD</kbd> Move
+            <kbd>Shift</kbd> Sprint
+            <kbd>Mouse</kbd> Aim
+            <kbd>F</kbd> Light
+            <kbd>E</kbd> Relight Brazier
+            <kbd>P</kbd> Pause
+          </div>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <div id="start-overlay" class="overlay">
+        <div class="card">
+          <h1>Night Watch</h1>
+          <p>
+            Patrol the darkened courtyard and relight all four watch braziers before
+            the drifting shadows overwhelm your shift. Shine your flashlight beam to
+            hold them at bay.
+          </p>
+          <div class="controls-grid">
+            <span><strong>WASD / Arrows</strong> — Move</span>
+            <span><strong>Mouse</strong> — Aim Flashlight</span>
+            <span><strong>Shift</strong> — Sprint</span>
+            <span><strong>F / Right-Click</strong> — Toggle Beam</span>
+            <span><strong>Hold E</strong> — Relight Brazier</span>
+            <span><strong>P / Esc</strong> — Pause</span>
+          </div>
+          <button id="start-btn" class="btn" type="button">Begin Shift</button>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="overlay hidden">
+        <div class="card">
+          <h1>Paused</h1>
+          <p>Take a breather, watchman. The courtyard waits.</p>
+          <button id="resume-btn" class="btn" type="button">Resume</button>
+        </div>
+      </div>
+
+      <!-- End Overlay -->
+      <div id="end-overlay" class="overlay hidden">
+        <div class="card">
+          <h1 id="end-title">Shift Complete</h1>
+          <p id="end-message">All four braziers burn bright across the keep.</p>
+          <button id="restart-btn" class="btn" type="button">New Shift</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Classic scripts for direct file:// compatibility (no CORS / ES modules) -->
+  <script src="collision.js"></script>
+  <script src="level.js"></script>
+  <script src="lighting.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var Collision = window.NightWatch.Collision;
+      var Level = window.NightWatch.Level;
+      var Lighting = window.NightWatch.Lighting;
+
+      var canvas = document.getElementById("game-canvas");
+      var ctx = canvas.getContext("2d");
+
+      var healthBar = document.getElementById("health-bar");
+      var staminaBar = document.getElementById("stamina-bar");
+      var brazierCountEl = document.getElementById("brazier-count");
+      var shiftTimerEl = document.getElementById("shift-timer");
+
+      var startOverlay = document.getElementById("start-overlay");
+      var pauseOverlay = document.getElementById("pause-overlay");
+      var endOverlay = document.getElementById("end-overlay");
+      var endTitle = document.getElementById("end-title");
+      var endMessage = document.getElementById("end-message");
+
+      var state = "title"; // title | playing | paused | gameover | victory
+      var level = Level.createDefaultLevel();
+      var lighting = Lighting.createLighting(level.width, level.height);
+
+      var keys = Object.create(null);
+      var mouse = { x: level.width / 2, y: level.height / 2, active: false };
+
+      var player = null;
+      var elapsed = 0;
+      var lastTime = 0;
+      var hitCooldown = 0;
+
+      function resetGame() {
+        level = Level.createDefaultLevel();
+        player = {
+          x: level.spawn.x,
+          y: level.spawn.y,
+          radius: 15,
+          speed: 195,
+          sprintSpeed: 285,
+          angle: -Math.PI / 2,
+          health: 100,
+          stamina: 100,
+          flashlightOn: true,
+          flashlightRange: 340,
+          flashlightHalfFov: 0.42,
+        };
+        elapsed = 0;
+        hitCooldown = 0;
+        updateHud();
+      }
+
+      function formatTime(sec) {
+        var total = Math.floor(sec);
+        var m = Math.floor(total / 60);
+        var s = total % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+      }
+
+      function updateHud() {
+        if (!player) return;
+        healthBar.style.width = Math.max(0, player.health) + "%";
+        staminaBar.style.width = Math.max(0, player.stamina) + "%";
+
+        var litCount = 0;
+        for (var i = 0; i < level.braziers.length; i++) {
+          if (level.braziers[i].lit) litCount++;
+        }
+        brazierCountEl.textContent = litCount + " / " + level.braziers.length;
+        shiftTimerEl.textContent = formatTime(elapsed);
+      }
+
+      function setState(next) {
+        state = next;
+        startOverlay.classList.toggle("hidden", state !== "title");
+        pauseOverlay.classList.toggle("hidden", state !== "paused");
+        endOverlay.classList.toggle("hidden", state !== "gameover" && state !== "victory");
+      }
+
+      function startGame() {
+        resetGame();
+        setState("playing");
+        lastTime = performance.now();
+      }
+
+      function update(dt) {
+        elapsed += dt;
+        if (hitCooldown > 0) hitCooldown -= dt;
+
+        // Player movement
+        var mx = 0;
+        var my = 0;
+        if (keys["w"] || keys["arrowup"]) my -= 1;
+        if (keys["s"] || keys["arrowdown"]) my += 1;
+        if (keys["a"] || keys["arrowleft"]) mx -= 1;
+        if (keys["d"] || keys["arrowright"]) mx += 1;
+
+        var moving = mx !== 0 || my !== 0;
+        var sprinting = moving && (keys["shift"]) && player.stamina > 8;
+        if (sprinting) {
+          player.stamina = Math.max(0, player.stamina - 32 * dt);
+        } else {
+          player.stamina = Math.min(100, player.stamina + 20 * dt);
+        }
+
+        if (moving) {
+          var len = Math.hypot(mx, my);
+          var speed = sprinting ? player.sprintSpeed : player.speed;
+          player.x += (mx / len) * speed * dt;
+          player.y += (my / len) * speed * dt;
+          Collision.resolveCircleWalls(player, level.walls, level.width, level.height);
+          if (!mouse.active) {
+            player.angle = Math.atan2(my, mx);
+          }
+        }
+
+        if (mouse.active) {
+          player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+        }
+
+        // Relight braziers
+        var interacting = !!keys["e"];
+        var litCount = 0;
+        for (var b = 0; b < level.braziers.length; b++) {
+          var bz = level.braziers[b];
+          if (bz.lit) {
+            litCount++;
+            continue;
+          }
+          var d = Math.hypot(player.x - bz.x, player.y - bz.y);
+          if (interacting && d <= bz.radius + player.radius + 36) {
+            bz.progress += dt * 0.85;
+            if (bz.progress >= 1) {
+              bz.progress = 1;
+              bz.lit = true;
+              litCount++;
+            }
+          } else {
+            bz.progress = Math.max(0, bz.progress - dt * 0.6);
+          }
+        }
+
+        if (litCount === level.braziers.length) {
+          endTitle.textContent = "Shift Complete";
+          endMessage.textContent =
+            "All four braziers burn bright. Completed in " + formatTime(elapsed) + ".";
+          setState("victory");
+          updateHud();
+          return;
+        }
+
+        // Update shadow enemies
+        for (var i = 0; i < level.enemies.length; i++) {
+          var en = level.enemies[i];
+
+          var inBeam =
+            player.flashlightOn &&
+            Collision.isPointInCone(
+              player.x,
+              player.y,
+              player.angle,
+              player.flashlightHalfFov,
+              player.flashlightRange * 0.92,
+              en.x,
+              en.y,
+              level.walls
+            );
+
+          if (inBeam) {
+            en.stunned = Math.min(1, en.stunned + dt * 2.2);
+          } else {
+            en.stunned = Math.max(0, en.stunned - dt * 1.4);
+          }
+
+          var canSeePlayer =
+            Math.hypot(player.x - en.x, player.y - en.y) < 300 &&
+            Collision.hasLineOfSight(en.x, en.y, player.x, player.y, level.walls);
+
+          var tx, ty;
+          if (canSeePlayer) {
+            tx = player.x;
+            ty = player.y;
+          } else {
+            var wp = en.patrol[en.targetIdx];
+            tx = wp.x;
+            ty = wp.y;
+            if (Math.hypot(tx - en.x, ty - en.y) < 18) {
+              en.targetIdx = (en.targetIdx + 1) % en.patrol.length;
+            }
+          }
+
+          var dx = tx - en.x;
+          var dy = ty - en.y;
+          var dist = Math.hypot(dx, dy) || 1;
+          var moveSpeed = en.baseSpeed * (1 - en.stunned * 0.72);
+          en.x += (dx / dist) * moveSpeed * dt;
+          en.y += (dy / dist) * moveSpeed * dt;
+          Collision.resolveCircleWalls(en, level.walls, level.width, level.height);
+
+          if (
+            hitCooldown <= 0 &&
+            Collision.circleIntersectsCircle(
+              player.x,
+              player.y,
+              player.radius,
+              en.x,
+              en.y,
+              en.radius
+            )
+          ) {
+            player.health = Math.max(0, player.health - 24);
+            hitCooldown = 0.85;
+            if (player.health <= 0) {
+              endTitle.textContent = "Watch Fallen";
+              endMessage.textContent =
+                "The shadows claimed the courtyard after " + formatTime(elapsed) + ".";
+              setState("gameover");
+              updateHud();
+              return;
+            }
+          }
+        }
+
+        updateHud();
+      }
+
+      function render(nowSec) {
+        Level.drawLevel(ctx, level, nowSec);
+
+        // Shadow enemies
+        for (var i = 0; i < level.enemies.length; i++) {
+          var en = level.enemies[i];
+          ctx.save();
+          ctx.translate(en.x, en.y);
+          ctx.fillStyle = en.stunned > 0.35 ? "#6366f1" : "#11131b";
+          ctx.beginPath();
+          ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = en.stunned > 0.35 ? "#c7d2fe" : "#ef4444";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Glowing eyes
+          ctx.fillStyle = en.stunned > 0.35 ? "#e0e7ff" : "#f87171";
+          ctx.beginPath();
+          ctx.arc(-5, -3, 2.2, 0, Math.PI * 2);
+          ctx.arc(5, -3, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Watchman player
+        if (player) {
+          ctx.save();
+          ctx.translate(player.x, player.y);
+          ctx.rotate(player.angle);
+
+          // Cloak / body
+          ctx.fillStyle = hitCooldown > 0.55 ? "#fca5a5" : "#334155";
+          ctx.beginPath();
+          ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#f0b95a";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Flashlight nose
+          ctx.fillStyle = player.flashlightOn ? "#fde68a" : "#64748b";
+          ctx.fillRect(player.radius - 4, -4, 9, 8);
+          ctx.restore();
+
+          Lighting.renderLighting(ctx, lighting, level, player, nowSec);
+        }
+      }
+
+      function loop(now) {
+        var dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
+
+        if (state === "playing") {
+          update(dt);
+        }
+        render(now / 1000);
+        requestAnimationFrame(loop);
+      }
+
+      // Input handlers
+      window.addEventListener("keydown", function (e) {
+        var k = e.key.toLowerCase();
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].indexOf(k) !== -1) {
+          e.preventDefault();
+        }
+        keys[k] = true;
+
+        if ((k === "p" || k === "escape") && (state === "playing" || state === "paused")) {
+          setState(state === "playing" ? "paused" : "playing");
+          lastTime = performance.now();
+        }
+        if (k === "f" && state === "playing" && player) {
+          player.flashlightOn = !player.flashlightOn;
+        }
+      });
+
+      window.addEventListener("keyup", function (e) {
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      canvas.addEventListener("mousemove", function (e) {
+        var rect = canvas.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+        mouse.y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+        mouse.active = true;
+      });
+
+      canvas.addEventListener("contextmenu", function (e) {
+        e.preventDefault();
+        if (state === "playing" && player) {
+          player.flashlightOn = !player.flashlightOn;
+        }
+      });
+
+      document.getElementById("start-btn").addEventListener("click", startGame);
+      document.getElementById("resume-btn").addEventListener("click", function () {
+        setState("playing");
+        lastTime = performance.now();
+      });
+      document.getElementById("restart-btn").addEventListener("click", startGame);
+
+      resetGame();
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
