@@ -293,8 +293,156 @@
       }
     }
 
+    // North timber archway (spanning the north entrance into the clearing)
+    drawTimberArchway(cctx, 420, 40);
+
+    // Central campsite clearing props
+    drawCanvasTent(cctx, 356, 214);
+    drawLogBench(cctx, 428, 306, true);
+    drawLogBench(cctx, 514, 248, false);
+    drawWoodpile(cctx, 578, 224);
+    drawSupplyCrate(cctx, 576, 308);
+    drawCampfireBase(cctx, 480, 280);
+
     backdropCache[key] = cache;
     return cache;
+  }
+
+  function drawTimberArchway(ctx, x, y) {
+    // Ground shadows
+    ctx.fillStyle = "rgba(4, 8, 16, 0.5)";
+    ctx.fillRect(x - 2, y + 40, 14, 8);
+    ctx.fillRect(x + 108, y + 40, 14, 8);
+
+    // Left & right timber posts
+    ctx.fillStyle = "#3b281e";
+    ctx.fillRect(x, y + 6, 10, 40);
+    ctx.fillRect(x + 110, y + 6, 10, 40);
+    ctx.fillStyle = "#5c3f30";
+    ctx.fillRect(x + 2, y + 6, 4, 40);
+    ctx.fillRect(x + 112, y + 6, 4, 40);
+
+    // Crossbeam
+    ctx.fillStyle = "#2f2018";
+    ctx.fillRect(x - 6, y, 132, 10);
+    ctx.fillStyle = "#6e4c3a";
+    ctx.fillRect(x - 4, y + 2, 128, 4);
+
+    // Lanterns hanging on either side
+    ctx.fillStyle = "#f0b95a";
+    ctx.fillRect(x + 16, y + 10, 4, 5);
+    ctx.fillRect(x + 100, y + 10, 4, 5);
+  }
+
+  function drawCanvasTent(ctx, x, y) {
+    // Shadow
+    ctx.fillStyle = "rgba(4, 8, 16, 0.48)";
+    ctx.fillRect(x + 4, y + 38, 48, 8);
+
+    // Canvas A-frame body
+    ctx.fillStyle = "#59606e";
+    ctx.fillRect(x + 4, y + 14, 44, 26);
+    ctx.fillStyle = "#7a8394";
+    ctx.fillRect(x + 8, y + 8, 36, 10);
+    ctx.fillStyle = "#95a0b2";
+    ctx.fillRect(x + 14, y + 4, 24, 6);
+
+    // Dark interior opening
+    ctx.fillStyle = "#171d29";
+    ctx.fillRect(x + 20, y + 22, 12, 18);
+
+    // Ridge pole & guy lines
+    ctx.fillStyle = "#3b281e";
+    ctx.fillRect(x + 24, y + 2, 4, 20);
+    ctx.fillStyle = "#2c3442";
+    ctx.fillRect(x, y + 38, 4, 4);
+    ctx.fillRect(x + 48, y + 38, 4, 4);
+  }
+
+  function drawLogBench(ctx, x, y, horizontal) {
+    ctx.fillStyle = "rgba(4, 8, 16, 0.42)";
+    if (horizontal) {
+      ctx.fillRect(x + 2, y + 8, 38, 5);
+      ctx.fillStyle = "#4d3426";
+      ctx.fillRect(x, y, 40, 9);
+      ctx.fillStyle = "#73503c";
+      ctx.fillRect(x + 2, y + 1, 36, 3);
+      // Cut end grain
+      ctx.fillStyle = "#9c785c";
+      ctx.fillRect(x, y + 2, 3, 5);
+      ctx.fillRect(x + 37, y + 2, 3, 5);
+    } else {
+      ctx.fillRect(x + 2, y + 32, 9, 5);
+      ctx.fillStyle = "#4d3426";
+      ctx.fillRect(x, y, 10, 34);
+      ctx.fillStyle = "#73503c";
+      ctx.fillRect(x + 2, y + 2, 3, 30);
+    }
+  }
+
+  function drawWoodpile(ctx, x, y) {
+    ctx.fillStyle = "rgba(4, 8, 16, 0.42)";
+    ctx.fillRect(x + 2, y + 18, 28, 5);
+
+    // Stacked split logs
+    var rows = [
+      { dy: 10, count: 4 },
+      { dy: 5, count: 3 },
+      { dy: 0, count: 2 },
+    ];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var startX = x + i * 3;
+      for (var j = 0; j < r.count; j++) {
+        ctx.fillStyle = "#4a3225";
+        ctx.fillRect(startX + j * 7, y + r.dy, 6, 6);
+        ctx.fillStyle = "#9c785c";
+        ctx.fillRect(startX + j * 7 + 1, y + r.dy + 1, 4, 4);
+      }
+    }
+  }
+
+  function drawSupplyCrate(ctx, x, y) {
+    ctx.fillStyle = "rgba(4, 8, 16, 0.45)";
+    ctx.fillRect(x + 3, y + 18, 22, 5);
+
+    ctx.fillStyle = "#5c422c";
+    ctx.fillRect(x, y, 22, 20);
+    ctx.fillStyle = "#7d5b3e";
+    ctx.fillRect(x + 2, y + 2, 18, 16);
+
+    // Cross braces
+    ctx.fillStyle = "#473221";
+    ctx.fillRect(x, y + 9, 22, 2);
+    ctx.fillRect(x + 10, y, 2, 20);
+    ctx.strokeStyle = "#332317";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, 21, 19);
+  }
+
+  function drawCampfireBase(ctx, cx, cy) {
+    // Ash bed
+    ctx.fillStyle = "#232630";
+    ctx.fillRect(cx - 10, cy - 8, 20, 16);
+
+    // Ring of stones
+    var stones = [
+      [-12, -4], [-10, -10], [-3, -12], [5, -12], [11, -8],
+      [12, 0], [10, 7], [3, 10], [-5, 10], [-11, 5],
+    ];
+    for (var i = 0; i < stones.length; i++) {
+      var sx = cx + stones[i][0];
+      var sy = cy + stones[i][1];
+      ctx.fillStyle = "#3a4559";
+      ctx.fillRect(sx - 3, sy - 3, 6, 5);
+      ctx.fillStyle = "#627391";
+      ctx.fillRect(sx - 2, sy - 2, 3, 2);
+    }
+
+    // Crossed logs
+    ctx.fillStyle = "#4a2e1f";
+    ctx.fillRect(cx - 8, cy - 2, 16, 4);
+    ctx.fillRect(cx - 2, cy - 7, 4, 14);
   }
 
   function createDefaultLevel() {
@@ -404,6 +552,64 @@
         ctx.fillStyle = "rgba(72, 224, 194, " + pulse.toFixed(3) + ")";
         ctx.fillRect(sh.x - 4, sh.y - 4, 12, 10);
       }
+    }
+
+    // Animated pixel grass tufts swaying in the night breeze
+    var tufts = [
+      [184, 196], [244, 300], [320, 380], [640, 210],
+      [690, 340], [740, 150], [150, 400], [820, 390],
+    ];
+    for (var t = 0; t < tufts.length; t++) {
+      var gx = tufts[t][0];
+      var gy = tufts[t][1];
+      var sway = Math.round(Math.sin(time * 2.8 + t * 1.3));
+      ctx.fillStyle = "#224a63";
+      ctx.fillRect(gx, gy + 2, 2, 4);
+      ctx.fillRect(gx + 3 + sway, gy, 2, 6);
+      ctx.fillRect(gx + 6, gy + 2, 2, 4);
+    }
+
+    // Central campfire animated flame, smoke puffs & rising embers
+    var cfx = 480;
+    var cfy = 280;
+    var flickerH = Math.round(Math.sin(time * 12) * 2);
+    ctx.fillStyle = "rgba(255, 160, 60, 0.22)";
+    ctx.fillRect(cfx - 16, cfy - 16, 32, 32);
+    ctx.fillStyle = "#ea580c";
+    ctx.fillRect(cfx - 5, cfy - 6 - flickerH, 10, 10 + flickerH);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(cfx - 3, cfy - 4 - flickerH, 6, 7 + flickerH);
+    ctx.fillStyle = "#fef3c7";
+    ctx.fillRect(cfx - 1, cfy - 2, 2, 4);
+
+    // Smoke puffs drifting upward
+    for (var s = 0; s < 4; s++) {
+      var sp = (time * 0.42 + s * 0.25) % 1;
+      var smx = Math.round(cfx + Math.sin(time * 1.6 + s * 2) * (6 + sp * 10));
+      var smy = Math.round(cfy - 10 - sp * 42);
+      var size = Math.round(4 + sp * 6);
+      var alpha = (1 - sp) * 0.24;
+      ctx.fillStyle = "rgba(180, 195, 215, " + alpha.toFixed(3) + ")";
+      ctx.fillRect(smx - Math.floor(size / 2), smy - Math.floor(size / 2), size, size);
+    }
+
+    // Rising embers
+    for (var e = 0; e < 6; e++) {
+      var ep = (time * 0.85 + e * 0.17) % 1;
+      var emx = Math.round(cfx + Math.sin(time * 4 + e * 1.9) * 9);
+      var emy = Math.round(cfy - 6 - ep * 36);
+      var ea = 1 - ep;
+      ctx.fillStyle = "rgba(255, 210, 90, " + ea.toFixed(3) + ")";
+      ctx.fillRect(emx, emy, 2, 2);
+    }
+
+    // Drifting fireflies across the forest clearing
+    for (var f = 0; f < 10; f++) {
+      var fx = Math.round(280 + ((f * 73) % 400) + Math.sin(time * 0.9 + f * 2.1) * 26);
+      var fy = Math.round(120 + ((f * 59) % 320) + Math.cos(time * 1.1 + f * 1.7) * 20);
+      var fa = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(time * 3.5 + f * 2.7));
+      ctx.fillStyle = "rgba(190, 255, 140, " + fa.toFixed(3) + ")";
+      ctx.fillRect(fx, fy, 2, 2);
     }
 
     // Watch braziers
