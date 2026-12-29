@@ -330,7 +330,26 @@
 
         // Player movement, sprint, states & sub-stepped collision
         keys["_ward"] = rightMouseDown;
+        // Gently slow player (0.62x) inside shadow briar thorn patches (no instant damage)
+        var inBriar = false;
+        if (level.briars) {
+          for (var br = 0; br < level.briars.length; br++) {
+            var bp = level.briars[br];
+            if (Math.hypot(player.x - bp.x, player.y - bp.y) < bp.radius + player.radius * 0.4) {
+              inBriar = true;
+              break;
+            }
+          }
+        }
+        var savedSpeed = player.speed;
+        var savedSprint = player.sprintSpeed;
+        if (inBriar) {
+          player.speed = savedSpeed * 0.62;
+          player.sprintSpeed = savedSprint * 0.62;
+        }
         Player.updatePlayer(player, keys, mouse, level, dt);
+        player.speed = savedSpeed;
+        player.sprintSpeed = savedSprint;
 
         // Update pickup respawn timers
         for (var p = 0; p < pickups.length; p++) {
@@ -512,6 +531,46 @@
           Lighting.renderLighting(pctx, lighting, level, player, nowSec);
           // Glowing eyes & flashlight reveal overlays visible in darkness
           Enemies.drawEnemiesOverlay(pctx, level.enemies);
+
+          // Forest-edge spawn warning rings (pulsing red/amber)
+          var spawnEdges = [
+            { x: 100, y: 120 },
+            { x: 860, y: 120 },
+            { x: 480, y: 480 },
+            { x: 860, y: 440 },
+            { x: 100, y: 440 },
+          ];
+          var warnPulse = 0.25 + 0.3 * (0.5 + 0.5 * Math.sin(nowSec * 5));
+          for (var se = 0; se < spawnEdges.length; se++) {
+            var sp = spawnEdges[se];
+            pctx.strokeStyle = "rgba(248, 113, 113, " + warnPulse.toFixed(3) + ")";
+            pctx.lineWidth = 1.5;
+            pctx.beginPath();
+            pctx.arc(sp.x, sp.y, 16 + Math.sin(nowSec * 5 + se) * 3, 0, Math.PI * 2);
+            pctx.stroke();
+          }
+
+          // Pulsing directional camp-ring indicator arrows pointing toward active enemies
+          var arrowPulse = 0.55 + 0.45 * Math.sin(nowSec * 6);
+          for (var ai = 0; ai < level.enemies.length; ai++) {
+            var target = level.enemies[ai];
+            if (target.banished) continue;
+            var ang = Math.atan2(target.y - 280, target.x - 480);
+            var ax = 480 + Math.cos(ang) * 44;
+            var ay = 280 + Math.sin(ang) * 44;
+            pctx.save();
+            pctx.translate(Math.round(ax), Math.round(ay));
+            pctx.rotate(ang);
+            pctx.fillStyle = "rgba(251, 146, 60, " + arrowPulse.toFixed(3) + ")";
+            pctx.beginPath();
+            pctx.moveTo(6, 0);
+            pctx.lineTo(-4, -4);
+            pctx.lineTo(-2, 0);
+            pctx.lineTo(-4, 4);
+            pctx.closePath();
+            pctx.fill();
+            pctx.restore();
+          }
 
           // Flare pulse rings
           for (var fl = 0; fl < flares.length; fl++) {

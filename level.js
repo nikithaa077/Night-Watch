@@ -472,6 +472,13 @@
       { x: 860, y: 332 },
     ];
 
+    var briars = [
+      { x: 290, y: 150, radius: 22 },
+      { x: 660, y: 160, radius: 22 },
+      { x: 290, y: 410, radius: 22 },
+      { x: 670, y: 410, radius: 22 },
+    ];
+
     var enemies = [
       {
         x: 260,
@@ -533,6 +540,7 @@
       braziers: braziers,
       staticLights: staticLights,
       mushrooms: mushrooms,
+      briars: briars,
       enemies: enemies,
     };
   }
@@ -543,6 +551,28 @@
   function drawLevel(ctx, level, time) {
     var cache = buildBackdropCache(level);
     ctx.drawImage(cache, 0, 0);
+
+    // Static pixel-art shadow briar thorn patches (gently slow movement, no instant damage)
+    if (level.briars) {
+      for (var br = 0; br < level.briars.length; br++) {
+        var bPatch = level.briars[br];
+        var bpx = Math.round(bPatch.x);
+        var bpy = Math.round(bPatch.y);
+        var r = bPatch.radius;
+        ctx.fillStyle = "rgba(38, 22, 48, 0.72)";
+        ctx.fillRect(bpx - r, bpy - r + 4, r * 2, r * 2 - 8);
+        ctx.fillRect(bpx - r + 4, bpy - r, r * 2 - 8, r * 2);
+        ctx.fillStyle = "#4c2c5e";
+        ctx.fillRect(bpx - r + 5, bpy - 2, r * 2 - 10, 3);
+        ctx.fillRect(bpx - 2, bpy - r + 5, 3, r * 2 - 10);
+        // Tiny thorn pixels
+        ctx.fillStyle = "#7c5295";
+        ctx.fillRect(bpx - 8, bpy - 6, 2, 2);
+        ctx.fillRect(bpx + 6, bpy - 8, 2, 2);
+        ctx.fillRect(bpx - 4, bpy + 7, 2, 2);
+        ctx.fillRect(bpx + 7, bpy + 5, 2, 2);
+      }
+    }
 
     // Soft animated pulse on glowing mushrooms
     if (level.mushrooms) {
