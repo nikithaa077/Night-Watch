@@ -123,6 +123,7 @@
   <script src="collision.js"></script>
   <script src="level.js"></script>
   <script src="lighting.js"></script>
+  <script src="player.js"></script>
   <script>
     (function () {
       "use strict";
@@ -130,6 +131,7 @@
       var Collision = window.NightWatch.Collision;
       var Level = window.NightWatch.Level;
       var Lighting = window.NightWatch.Lighting;
+      var Player = window.NightWatch.Player;
 
       var canvas = document.getElementById("game-canvas");
       var ctx = canvas.getContext("2d");
@@ -218,19 +220,7 @@
           level.enemies[i].speed = level.enemies[i].baseSpeed;
         }
 
-        player = {
-          x: level.spawn.x,
-          y: level.spawn.y,
-          radius: 15,
-          speed: 195,
-          sprintSpeed: 285,
-          angle: -Math.PI / 2,
-          health: 100,
-          stamina: 100,
-          flashlightOn: true,
-          flashlightRange: 340,
-          flashlightHalfFov: 0.42,
-        };
+        player = Player.createPlayer(level.spawn.x, level.spawn.y);
         hitCooldown = 0;
         if (levelNum === 1) {
           elapsed = 0;
@@ -281,36 +271,8 @@
         elapsed += dt;
         if (hitCooldown > 0) hitCooldown -= dt;
 
-        // Player movement
-        var mx = 0;
-        var my = 0;
-        if (keys["w"] || keys["arrowup"]) my -= 1;
-        if (keys["s"] || keys["arrowdown"]) my += 1;
-        if (keys["a"] || keys["arrowleft"]) mx -= 1;
-        if (keys["d"] || keys["arrowright"]) mx += 1;
-
-        var moving = mx !== 0 || my !== 0;
-        var sprinting = moving && !!keys["shift"] && player.stamina > 8;
-        if (sprinting) {
-          player.stamina = Math.max(0, player.stamina - 32 * dt);
-        } else {
-          player.stamina = Math.min(100, player.stamina + 20 * dt);
-        }
-
-        if (moving) {
-          var len = Math.hypot(mx, my);
-          var speed = sprinting ? player.sprintSpeed : player.speed;
-          player.x += (mx / len) * speed * dt;
-          player.y += (my / len) * speed * dt;
-          Collision.resolveCircleWalls(player, level.walls, level.width, level.height);
-          if (!mouse.active) {
-            player.angle = Math.atan2(my, mx);
-          }
-        }
-
-        if (mouse.active) {
-          player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
-        }
+        // Player movement, sprint, states & sub-stepped collision
+        Player.updatePlayer(player, keys, mouse, level, dt);
 
         // Relight braziers
         var interacting = !!keys["e"];
@@ -463,26 +425,9 @@
           pctx.restore();
         }
 
-        // Watchman player (integer-aligned position)
+        // Watchman player (pixel-art directional sprite)
         if (player) {
-          var px = Math.round(player.x);
-          var py = Math.round(player.y);
-          pctx.save();
-          pctx.translate(px, py);
-          pctx.rotate(player.angle);
-
-          pctx.fillStyle = hitCooldown > 0.55 ? "#fca5a5" : "#334155";
-          pctx.beginPath();
-          pctx.arc(0, 0, Math.round(player.radius), 0, Math.PI * 2);
-          pctx.fill();
-          pctx.strokeStyle = "#f0b95a";
-          pctx.lineWidth = 2;
-          pctx.stroke();
-
-          pctx.fillStyle = player.flashlightOn ? "#fde68a" : "#64748b";
-          pctx.fillRect(Math.round(player.radius) - 4, -4, 9, 8);
-          pctx.restore();
-
+          Player.drawPlayer(pctx, player, hitCooldown > 0.55);
           Lighting.renderLighting(pctx, lighting, level, player, nowSec);
         }
 
