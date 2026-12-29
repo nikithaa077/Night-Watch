@@ -269,6 +269,21 @@
     mainCtx.drawImage(lighting.canvas, 0, 0);
     mainCtx.globalCompositeOperation = "lighter";
     mainCtx.drawImage(lighting.bloomCanvas, 0, 0);
+
+    // Visible raycast cone boundary rays along the left and right edges of the beam
+    if (player.flashlightOn) {
+      var pts = lighting.conePoints;
+      var lastIdx = lighting.coneRays * 2;
+      mainCtx.strokeStyle = "rgba(255, 226, 150, 0.42)";
+      mainCtx.lineWidth = 1;
+      mainCtx.beginPath();
+      mainCtx.moveTo(player.x, player.y);
+      mainCtx.lineTo(pts[0], pts[1]);
+      mainCtx.moveTo(player.x, player.y);
+      mainCtx.lineTo(pts[lastIdx], pts[lastIdx + 1]);
+      mainCtx.stroke();
+    }
+
     mainCtx.restore();
   }
 

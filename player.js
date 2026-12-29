@@ -31,6 +31,10 @@
       health: 100,
       stamina: 100,
       flashlightOn: true,
+      flashlightEnergy: 100,
+      flashlightOverheated: false,
+      flashlightDrainRate: 14, // % per second while ON
+      flashlightRegenRate: 11, // % per second while OFF
       flashlightRange: 290,
       flashlightHalfFov: 0.42,
       state: "idle", // idle | walking | defending
@@ -63,7 +67,7 @@
     if (keys["a"] || keys["arrowleft"]) mx -= 1;
     if (keys["d"] || keys["arrowright"]) mx += 1;
 
-    var defending = !!(keys["q"] || keys[" "]);
+    var defending = !!keys[" "];
     player.defending = defending;
 
     var moving = mx !== 0 || my !== 0;
@@ -116,6 +120,27 @@
       player.angle = Math.atan2(my, mx);
     }
     player.facing = angleToFacing(player.angle);
+
+    // Flashlight energy (0-100%), slow automatic regen, overheat lockout at 0%
+    if (player.flashlightOn && !player.flashlightOverheated) {
+      player.flashlightEnergy = Math.max(
+        0,
+        player.flashlightEnergy - player.flashlightDrainRate * dt
+      );
+      if (player.flashlightEnergy <= 0) {
+        player.flashlightEnergy = 0;
+        player.flashlightOn = false;
+        player.flashlightOverheated = true;
+      }
+    } else {
+      player.flashlightEnergy = Math.min(
+        100,
+        player.flashlightEnergy + player.flashlightRegenRate * dt
+      );
+      if (player.flashlightOverheated && player.flashlightEnergy >= 25) {
+        player.flashlightOverheated = false;
+      }
+    }
 
     // State machine & animation clock
     var speedNow = Math.hypot(player.vx, player.vy);
@@ -220,9 +245,19 @@
     ctx.restore();
   }
 
+  function toggleFlashlight(player) {
+    if (!player) return;
+    if (player.flashlightOverheated) {
+      player.flashlightOn = false;
+      return;
+    }
+    player.flashlightOn = !player.flashlightOn;
+  }
+
   NW.Player = {
     createPlayer: createPlayer,
     updatePlayer: updatePlayer,
     drawPlayer: drawPlayer,
+    toggleFlashlight: toggleFlashlight,
   };
 })(window);

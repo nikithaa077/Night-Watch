@@ -20,6 +20,10 @@
           <span>STAM</span>
           <div class="bar-wrap"><div id="stamina-bar" class="bar-fill"></div></div>
         </div>
+        <div class="hud-metric">
+          <span>LIGHT</span>
+          <strong id="light-pct" class="accent">100%</strong>
+        </div>
       </div>
 
       <div class="hud-group">
@@ -150,6 +154,7 @@
       // HUD elements
       var healthBar = document.getElementById("health-bar");
       var staminaBar = document.getElementById("stamina-bar");
+      var lightPctEl = document.getElementById("light-pct");
       var levelIndicatorEl = document.getElementById("level-indicator");
       var brazierCountEl = document.getElementById("brazier-count");
       var shiftTimerEl = document.getElementById("shift-timer");
@@ -239,6 +244,9 @@
         if (!player) return;
         healthBar.style.width = Math.max(0, player.health) + "%";
         staminaBar.style.width = Math.max(0, player.stamina) + "%";
+        lightPctEl.textContent = player.flashlightOverheated
+          ? "LOCK " + Math.round(player.flashlightEnergy) + "%"
+          : Math.round(player.flashlightEnergy) + "%";
         levelIndicatorEl.textContent = currentLevel + " / " + TOTAL_LEVELS;
 
         var litCount = 0;
@@ -463,8 +471,8 @@
         if (k === "p" || k === "escape") {
           togglePause();
         }
-        if (k === "f" && state === STATES.PLAYING && player) {
-          player.flashlightOn = !player.flashlightOn;
+        if ((k === "q" || k === "f") && state === STATES.PLAYING && player) {
+          Player.toggleFlashlight(player);
         }
       });
 
@@ -482,7 +490,7 @@
       canvas.addEventListener("contextmenu", function (e) {
         e.preventDefault();
         if (state === STATES.PLAYING && player) {
-          player.flashlightOn = !player.flashlightOn;
+          Player.toggleFlashlight(player);
         }
       });
 
