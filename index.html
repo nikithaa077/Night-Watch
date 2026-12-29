@@ -36,12 +36,16 @@
           <strong id="camp-fuel" class="accent">100</strong>
         </div>
         <div class="hud-metric">
-          <span>1:W</span>
+          <span title="Wood">🪵</span>
           <strong id="inv-wood">0</strong>
-          <span>2:F</span>
+          <span title="Fuel">⛽</span>
           <strong id="inv-fuel">0</strong>
-          <span>3:R</span>
+          <span title="Repair">🔧</span>
           <strong id="inv-repair">0</strong>
+        </div>
+        <div class="hud-metric">
+          <span>SCORE</span>
+          <strong id="score-val" class="accent">0</strong>
         </div>
         <div class="hud-metric">
           <span>LVL</span>
@@ -59,6 +63,7 @@
           <span>STATE</span>
           <strong id="state-label">TITLE</strong>
         </div>
+        <button id="mute-btn" class="hud-btn" type="button">🔊</button>
         <button id="pause-btn" class="hud-btn" type="button">Pause</button>
       </div>
     </header>
@@ -187,6 +192,8 @@
       var invWoodEl = document.getElementById("inv-wood");
       var invFuelEl = document.getElementById("inv-fuel");
       var invRepairEl = document.getElementById("inv-repair");
+      var scoreValEl = document.getElementById("score-val");
+      var muteBtn = document.getElementById("mute-btn");
       var tutorialBox = document.getElementById("tutorial-box");
       var tutStep1El = document.getElementById("tut-step-1");
       var tutStep2El = document.getElementById("tut-step-2");
@@ -297,6 +304,8 @@
       var tutStep1Done = false;
       var tutStep2Done = false;
       var tutorialTimer = 65; // 1:05 tutorial night
+      var score = 0;
+      var muted = false;
       var elapsed = 0;
       var lastTime = 0;
       var hitCooldown = 0;
@@ -382,6 +391,7 @@
         hitCooldown = 0;
         if (levelNum === 1) {
           elapsed = 0;
+          score = 0;
         }
         updateHud();
       }
@@ -405,6 +415,7 @@
         invWoodEl.textContent = inv.wood;
         invFuelEl.textContent = inv.fuel;
         invRepairEl.textContent = inv.repair;
+        scoreValEl.textContent = score;
         levelIndicatorEl.textContent = currentLevel + " / " + TOTAL_LEVELS;
 
         var litCount = 0;
@@ -572,7 +583,8 @@
         }
 
         // Update creatures (campfire raid, separation, light burn/recoil/banish)
-        Enemies.updateEnemies(level.enemies, player, level, dt, elapsed);
+        var banishedNow = Enemies.updateEnemies(level.enemies, player, level, dt, elapsed);
+        if (banishedNow > 0) score += banishedNow * 100;
 
         // Contact damage against watchman & campfire raid damage
         for (var i = 0; i < level.enemies.length; i++) {
@@ -879,6 +891,7 @@
           if (Math.hypot(player.x - pk.x, player.y - pk.y) < 42) {
             inv[pk.type]++;
             pk.respawn = 14; // slow respawn in seconds
+            score += 25;
             return;
           }
         }
@@ -979,6 +992,10 @@
       });
 
       // UI buttons
+      muteBtn.addEventListener("click", function () {
+        muted = !muted;
+        muteBtn.textContent = muted ? "🔇" : "🔊";
+      });
       pauseBtn.addEventListener("click", togglePause);
       document.getElementById("start-btn").addEventListener("click", startNewGame);
       document.getElementById("reset-progress-btn").addEventListener("click", function () {
