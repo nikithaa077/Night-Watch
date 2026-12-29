@@ -8,78 +8,115 @@
 </head>
 <body>
   <div id="app">
-    <div id="game-frame">
-      <canvas id="game-canvas" width="1280" height="720"></canvas>
-
-      <!-- In-game HUD -->
-      <div id="hud">
-        <div class="hud-row">
-          <div class="hud-chip">
-            <span>HP</span>
-            <div class="bar-wrap"><div id="health-bar" class="bar-fill"></div></div>
-            <span>STAM</span>
-            <div class="bar-wrap"><div id="stamina-bar" class="bar-fill"></div></div>
-          </div>
-
-          <div class="hud-chip">
-            <span>BRAZIERS</span>
-            <strong id="brazier-count">0 / 4</strong>
-            <span>SHIFT</span>
-            <strong id="shift-timer">00:00</strong>
-          </div>
+    <!-- Slim top HUD bar clear of the playable canvas stage -->
+    <header id="hud-bar" aria-label="Game status">
+      <div class="hud-group">
+        <span class="hud-brand">Night Watch</span>
+        <div class="hud-metric">
+          <span>HP</span>
+          <div class="bar-wrap"><div id="health-bar" class="bar-fill"></div></div>
         </div>
-
-        <div class="hud-row">
-          <div class="hud-hint">
-            <kbd>WASD</kbd> Move
-            <kbd>Shift</kbd> Sprint
-            <kbd>Mouse</kbd> Aim
-            <kbd>F</kbd> Light
-            <kbd>E</kbd> Relight Brazier
-            <kbd>P</kbd> Pause
-          </div>
+        <div class="hud-metric">
+          <span>STAM</span>
+          <div class="bar-wrap"><div id="stamina-bar" class="bar-fill"></div></div>
         </div>
       </div>
 
-      <!-- Title Overlay -->
-      <div id="start-overlay" class="overlay">
-        <div class="card">
-          <h1>Night Watch</h1>
-          <p>
-            Patrol the darkened courtyard and relight all four watch braziers before
-            the drifting shadows overwhelm your shift. Shine your flashlight beam to
-            hold them at bay.
-          </p>
-          <div class="controls-grid">
-            <span><strong>WASD / Arrows</strong> — Move</span>
-            <span><strong>Mouse</strong> — Aim Flashlight</span>
-            <span><strong>Shift</strong> — Sprint</span>
-            <span><strong>F / Right-Click</strong> — Toggle Beam</span>
-            <span><strong>Hold E</strong> — Relight Brazier</span>
-            <span><strong>P / Esc</strong> — Pause</span>
+      <div class="hud-group">
+        <div class="hud-metric">
+          <span>LVL</span>
+          <strong id="level-indicator" class="accent">1 / 2</strong>
+        </div>
+        <div class="hud-metric">
+          <span>BRAZIERS</span>
+          <strong id="brazier-count" class="accent">0 / 4</strong>
+        </div>
+        <div class="hud-metric">
+          <span>SHIFT</span>
+          <strong id="shift-timer">00:00</strong>
+        </div>
+        <div class="hud-metric">
+          <span>STATE</span>
+          <strong id="state-label">TITLE</strong>
+        </div>
+        <button id="pause-btn" class="hud-btn" type="button">Pause</button>
+      </div>
+    </header>
+
+    <!-- Playable canvas stage -->
+    <main id="stage">
+      <div id="game-frame">
+        <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+        <!-- Title Overlay -->
+        <div id="title-overlay" class="overlay">
+          <div class="card">
+            <h1>Night Watch</h1>
+            <p>
+              Patrol the darkened courtyard and relight all four watch braziers before
+              the drifting shadows overwhelm your shift. Shine your flashlight beam to
+              hold them at bay.
+            </p>
+            <div class="controls-grid">
+              <span><strong>WASD / Arrows</strong> — Move</span>
+              <span><strong>Mouse</strong> — Aim Flashlight</span>
+              <span><strong>Shift</strong> — Sprint</span>
+              <span><strong>F / Right-Click</strong> — Toggle Beam</span>
+              <span><strong>Hold E</strong> — Relight Brazier</span>
+              <span><strong>P / Esc</strong> — Pause</span>
+            </div>
+            <div class="card-actions">
+              <button id="start-btn" class="btn" type="button">Begin Shift</button>
+            </div>
           </div>
-          <button id="start-btn" class="btn" type="button">Begin Shift</button>
         </div>
-      </div>
 
-      <!-- Pause Overlay -->
-      <div id="pause-overlay" class="overlay hidden">
-        <div class="card">
-          <h1>Paused</h1>
-          <p>Take a breather, watchman. The courtyard waits.</p>
-          <button id="resume-btn" class="btn" type="button">Resume</button>
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="overlay hidden">
+          <div class="card">
+            <h1>Paused</h1>
+            <p>Take a breather, watchman. The courtyard waits.</p>
+            <div class="card-actions">
+              <button id="resume-btn" class="btn" type="button">Resume</button>
+              <button id="pause-restart-btn" class="btn secondary" type="button">Restart</button>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <!-- End Overlay -->
-      <div id="end-overlay" class="overlay hidden">
-        <div class="card">
-          <h1 id="end-title">Shift Complete</h1>
-          <p id="end-message">All four braziers burn bright across the keep.</p>
-          <button id="restart-btn" class="btn" type="button">New Shift</button>
+        <!-- Level Complete Overlay -->
+        <div id="level-complete-overlay" class="overlay hidden">
+          <div class="card">
+            <h1>Level Complete</h1>
+            <p id="level-complete-message">Courtyard secured. Prepare for the next watch.</p>
+            <div class="card-actions">
+              <button id="next-level-btn" class="btn" type="button">Next Level</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Victory Overlay -->
+        <div id="victory-overlay" class="overlay hidden">
+          <div class="card">
+            <h1>Victory</h1>
+            <p id="victory-message">All watch shifts complete. Dawn breaks over the keep.</p>
+            <div class="card-actions">
+              <button id="victory-restart-btn" class="btn" type="button">Play Again</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="game-over-overlay" class="overlay hidden">
+          <div class="card">
+            <h1>Game Over</h1>
+            <p id="game-over-message">The shadows claimed the courtyard.</p>
+            <div class="card-actions">
+              <button id="gameover-restart-btn" class="btn" type="button">Try Again</button>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </main>
   </div>
 
   <!-- Classic scripts for direct file:// compatibility (no CORS / ES modules) -->
@@ -97,18 +134,42 @@
       var canvas = document.getElementById("game-canvas");
       var ctx = canvas.getContext("2d");
 
+      // HUD elements
       var healthBar = document.getElementById("health-bar");
       var staminaBar = document.getElementById("stamina-bar");
+      var levelIndicatorEl = document.getElementById("level-indicator");
       var brazierCountEl = document.getElementById("brazier-count");
       var shiftTimerEl = document.getElementById("shift-timer");
+      var stateLabelEl = document.getElementById("state-label");
+      var pauseBtn = document.getElementById("pause-btn");
 
-      var startOverlay = document.getElementById("start-overlay");
-      var pauseOverlay = document.getElementById("pause-overlay");
-      var endOverlay = document.getElementById("end-overlay");
-      var endTitle = document.getElementById("end-title");
-      var endMessage = document.getElementById("end-message");
+      // Overlays
+      var overlays = {
+        title: document.getElementById("title-overlay"),
+        paused: document.getElementById("pause-overlay"),
+        levelComplete: document.getElementById("level-complete-overlay"),
+        victory: document.getElementById("victory-overlay"),
+        gameOver: document.getElementById("game-over-overlay"),
+      };
+      var levelCompleteMessage = document.getElementById("level-complete-message");
+      var victoryMessage = document.getElementById("victory-message");
+      var gameOverMessage = document.getElementById("game-over-message");
 
-      var state = "title"; // title | playing | paused | gameover | victory
+      // Game State Machine
+      var STATES = {
+        TITLE: "title",
+        PLAYING: "playing",
+        PAUSED: "paused",
+        LEVEL_COMPLETE: "levelComplete",
+        VICTORY: "victory",
+        GAME_OVER: "gameOver",
+      };
+
+      var MAX_DT = 0.05; // Clamp frame delta to 50ms
+      var TOTAL_LEVELS = 2;
+
+      var state = STATES.TITLE;
+      var currentLevel = 1;
       var level = Level.createDefaultLevel();
       var lighting = Lighting.createLighting(level.width, level.height);
 
@@ -120,8 +181,32 @@
       var lastTime = 0;
       var hitCooldown = 0;
 
-      function resetGame() {
+      function transitionTo(nextState) {
+        state = nextState;
+        Object.keys(overlays).forEach(function (key) {
+          overlays[key].classList.toggle("hidden", key !== state);
+        });
+        stateLabelEl.textContent = state
+          .replace(/([A-Z])/g, " $1")
+          .toUpperCase();
+        pauseBtn.disabled = state !== STATES.PLAYING && state !== STATES.PAUSED;
+        pauseBtn.textContent = state === STATES.PAUSED ? "Resume" : "Pause";
+        if (state === STATES.PLAYING) {
+          lastTime = performance.now();
+        }
+      }
+
+      function loadLevel(levelNum) {
+        currentLevel = levelNum;
         level = Level.createDefaultLevel();
+
+        // Scale enemy speed slightly on later shifts
+        var speedMult = 1 + (levelNum - 1) * 0.18;
+        for (var i = 0; i < level.enemies.length; i++) {
+          level.enemies[i].baseSpeed *= speedMult;
+          level.enemies[i].speed = level.enemies[i].baseSpeed;
+        }
+
         player = {
           x: level.spawn.x,
           y: level.spawn.y,
@@ -135,8 +220,10 @@
           flashlightRange: 340,
           flashlightHalfFov: 0.42,
         };
-        elapsed = 0;
         hitCooldown = 0;
+        if (levelNum === 1) {
+          elapsed = 0;
+        }
         updateHud();
       }
 
@@ -151,6 +238,7 @@
         if (!player) return;
         healthBar.style.width = Math.max(0, player.health) + "%";
         staminaBar.style.width = Math.max(0, player.stamina) + "%";
+        levelIndicatorEl.textContent = currentLevel + " / " + TOTAL_LEVELS;
 
         var litCount = 0;
         for (var i = 0; i < level.braziers.length; i++) {
@@ -160,17 +248,22 @@
         shiftTimerEl.textContent = formatTime(elapsed);
       }
 
-      function setState(next) {
-        state = next;
-        startOverlay.classList.toggle("hidden", state !== "title");
-        pauseOverlay.classList.toggle("hidden", state !== "paused");
-        endOverlay.classList.toggle("hidden", state !== "gameover" && state !== "victory");
+      function startNewGame() {
+        loadLevel(1);
+        transitionTo(STATES.PLAYING);
       }
 
-      function startGame() {
-        resetGame();
-        setState("playing");
-        lastTime = performance.now();
+      function startNextLevel() {
+        loadLevel(currentLevel + 1);
+        transitionTo(STATES.PLAYING);
+      }
+
+      function togglePause() {
+        if (state === STATES.PLAYING) {
+          transitionTo(STATES.PAUSED);
+        } else if (state === STATES.PAUSED) {
+          transitionTo(STATES.PLAYING);
+        }
       }
 
       function update(dt) {
@@ -186,7 +279,7 @@
         if (keys["d"] || keys["arrowright"]) mx += 1;
 
         var moving = mx !== 0 || my !== 0;
-        var sprinting = moving && (keys["shift"]) && player.stamina > 8;
+        var sprinting = moving && !!keys["shift"] && player.stamina > 8;
         if (sprinting) {
           player.stamina = Math.max(0, player.stamina - 32 * dt);
         } else {
@@ -231,11 +324,16 @@
         }
 
         if (litCount === level.braziers.length) {
-          endTitle.textContent = "Shift Complete";
-          endMessage.textContent =
-            "All four braziers burn bright. Completed in " + formatTime(elapsed) + ".";
-          setState("victory");
           updateHud();
+          if (currentLevel < TOTAL_LEVELS) {
+            levelCompleteMessage.textContent =
+              "Level " + currentLevel + " secured in " + formatTime(elapsed) + ".";
+            transitionTo(STATES.LEVEL_COMPLETE);
+          } else {
+            victoryMessage.textContent =
+              "All " + TOTAL_LEVELS + " watch shifts cleared in " + formatTime(elapsed) + ".";
+            transitionTo(STATES.VICTORY);
+          }
           return;
         }
 
@@ -301,11 +399,14 @@
             player.health = Math.max(0, player.health - 24);
             hitCooldown = 0.85;
             if (player.health <= 0) {
-              endTitle.textContent = "Watch Fallen";
-              endMessage.textContent =
-                "The shadows claimed the courtyard after " + formatTime(elapsed) + ".";
-              setState("gameover");
               updateHud();
+              gameOverMessage.textContent =
+                "The shadows claimed the courtyard on Level " +
+                currentLevel +
+                " after " +
+                formatTime(elapsed) +
+                ".";
+              transitionTo(STATES.GAME_OVER);
               return;
             }
           }
@@ -330,7 +431,6 @@
           ctx.lineWidth = 2;
           ctx.stroke();
 
-          // Glowing eyes
           ctx.fillStyle = en.stunned > 0.35 ? "#e0e7ff" : "#f87171";
           ctx.beginPath();
           ctx.arc(-5, -3, 2.2, 0, Math.PI * 2);
@@ -345,7 +445,6 @@
           ctx.translate(player.x, player.y);
           ctx.rotate(player.angle);
 
-          // Cloak / body
           ctx.fillStyle = hitCooldown > 0.55 ? "#fca5a5" : "#334155";
           ctx.beginPath();
           ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
@@ -354,7 +453,6 @@
           ctx.lineWidth = 2;
           ctx.stroke();
 
-          // Flashlight nose
           ctx.fillStyle = player.flashlightOn ? "#fde68a" : "#64748b";
           ctx.fillRect(player.radius - 4, -4, 9, 8);
           ctx.restore();
@@ -363,11 +461,13 @@
         }
       }
 
+      // Clamped-dt requestAnimationFrame loop
       function loop(now) {
-        var dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+        var rawDt = (now - lastTime) / 1000;
+        var dt = Math.min(MAX_DT, Math.max(0, rawDt));
         lastTime = now;
 
-        if (state === "playing") {
+        if (state === STATES.PLAYING) {
           update(dt);
         }
         render(now / 1000);
@@ -382,11 +482,10 @@
         }
         keys[k] = true;
 
-        if ((k === "p" || k === "escape") && (state === "playing" || state === "paused")) {
-          setState(state === "playing" ? "paused" : "playing");
-          lastTime = performance.now();
+        if (k === "p" || k === "escape") {
+          togglePause();
         }
-        if (k === "f" && state === "playing" && player) {
+        if (k === "f" && state === STATES.PLAYING && player) {
           player.flashlightOn = !player.flashlightOn;
         }
       });
@@ -404,19 +503,22 @@
 
       canvas.addEventListener("contextmenu", function (e) {
         e.preventDefault();
-        if (state === "playing" && player) {
+        if (state === STATES.PLAYING && player) {
           player.flashlightOn = !player.flashlightOn;
         }
       });
 
-      document.getElementById("start-btn").addEventListener("click", startGame);
-      document.getElementById("resume-btn").addEventListener("click", function () {
-        setState("playing");
-        lastTime = performance.now();
-      });
-      document.getElementById("restart-btn").addEventListener("click", startGame);
+      // UI buttons
+      pauseBtn.addEventListener("click", togglePause);
+      document.getElementById("start-btn").addEventListener("click", startNewGame);
+      document.getElementById("resume-btn").addEventListener("click", togglePause);
+      document.getElementById("pause-restart-btn").addEventListener("click", startNewGame);
+      document.getElementById("next-level-btn").addEventListener("click", startNextLevel);
+      document.getElementById("victory-restart-btn").addEventListener("click", startNewGame);
+      document.getElementById("gameover-restart-btn").addEventListener("click", startNewGame);
 
-      resetGame();
+      loadLevel(1);
+      transitionTo(STATES.TITLE);
       lastTime = performance.now();
       requestAnimationFrame(loop);
     })();

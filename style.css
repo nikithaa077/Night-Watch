@@ -8,8 +8,10 @@
 
 :root {
   --bg: #070a10;
-  --panel: rgba(12, 17, 27, 0.86);
-  --border: rgba(232, 184, 96, 0.35);
+  --hud-bg: #0b1019;
+  --panel: rgba(12, 17, 27, 0.9);
+  --border: rgba(232, 184, 96, 0.32);
+  --border-subtle: rgba(255, 255, 255, 0.1);
   --accent: #f0b95a;
   --accent-dim: #b58434;
   --text: #eef2f7;
@@ -23,85 +25,74 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, #111827 0%, var(--bg) 72%);
+  background: var(--bg);
   color: var(--text);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   user-select: none;
   -webkit-user-select: none;
 }
 
+/* Full-viewport responsive shell: slim top HUD bar + clear canvas stage */
 #app {
-  position: relative;
   width: 100vw;
-  height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-}
-
-#game-frame {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  max-width: 1280px;
-  max-height: 720px;
-  aspect-ratio: 16 / 9;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  background: #0a0e16;
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
-}
-
-#game-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: crosshair;
-}
-
-/* HUD */
-#hud {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 14px 16px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #111827 0%, var(--bg) 78%);
 }
 
-.hud-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.hud-chip {
-  background: rgba(8, 12, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  padding: 8px 12px;
-  backdrop-filter: blur(6px);
+/* Slim top HUD bar (sits outside the canvas stage) */
+#hud-bar {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: var(--hud-bg);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  letter-spacing: 0.03em;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  z-index: 20;
 }
 
-.hud-chip strong {
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+
+.hud-brand {
+  font-weight: 700;
   color: var(--accent);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hud-metric {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.hud-metric strong {
+  color: var(--text);
   font-weight: 700;
 }
 
+.hud-metric strong.accent {
+  color: var(--accent);
+}
+
 .bar-wrap {
-  width: 96px;
-  height: 8px;
+  width: 78px;
+  height: 7px;
   background: rgba(255, 255, 255, 0.1);
   border-radius: 999px;
   overflow: hidden;
@@ -122,37 +113,74 @@ body {
   background: linear-gradient(90deg, #c79034, #f7d07a);
 }
 
-.hud-hint {
-  font-size: 12px;
-  color: var(--muted);
-  background: rgba(8, 12, 20, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.hud-btn {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 10px;
   border-radius: 6px;
-  padding: 6px 10px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
 }
 
-.hud-hint kbd {
-  font-family: inherit;
-  font-size: 11px;
-  color: var(--text);
+.hud-btn:hover {
   background: rgba(255, 255, 255, 0.12);
-  border-radius: 4px;
-  padding: 1px 5px;
-  margin: 0 2px;
+  border-color: var(--border);
+}
+
+/* Playable canvas stage, completely clear of the top HUD bar */
+#stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  overflow: hidden;
+}
+
+#game-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: min(1280px, calc((100dvh - 64px) * 16 / 9));
+  max-height: min(720px, calc(100dvh - 64px));
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0a0e16;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
 }
 
 /* Overlays */
 .overlay {
   position: absolute;
   inset: 0;
-  background: rgba(5, 8, 14, 0.78);
+  background: rgba(5, 8, 14, 0.8);
   backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 18px;
   z-index: 10;
-  transition: opacity 200ms ease;
+  transition: opacity 180ms ease;
 }
 
 .overlay.hidden {
@@ -161,17 +189,17 @@ body {
 }
 
 .card {
-  width: min(460px, 100%);
+  width: min(440px, 100%);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 28px 30px;
+  padding: 26px 28px;
   text-align: center;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
 }
 
 .card h1 {
-  font-size: clamp(28px, 4vw, 38px);
+  font-size: clamp(26px, 3.8vw, 36px);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
@@ -182,13 +210,13 @@ body {
   font-size: 14px;
   line-height: 1.55;
   color: var(--muted);
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .controls-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px 14px;
+  gap: 8px 12px;
   text-align: left;
   font-size: 12px;
   color: #cbd5e1;
@@ -196,7 +224,15 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 8px;
   padding: 12px 14px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .btn {
@@ -205,10 +241,10 @@ body {
   background: linear-gradient(180deg, var(--accent), var(--accent-dim));
   color: #141008;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 11px 28px;
+  padding: 10px 24px;
   border-radius: 8px;
   cursor: pointer;
   transition: transform 100ms ease, filter 120ms ease;
@@ -222,19 +258,29 @@ body {
   transform: translateY(1px) scale(0.99);
 }
 
-@media (max-width: 700px) {
-  #app {
-    padding: 0;
+.btn.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-subtle);
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  #hud-bar {
+    padding: 6px 10px;
+    gap: 8px;
+    font-size: 11px;
   }
 
-  #game-frame {
-    border-radius: 0;
-    border-left: none;
-    border-right: none;
-  }
-
-  .hud-hint {
+  .hud-brand {
     display: none;
+  }
+
+  .bar-wrap {
+    width: 54px;
+  }
+
+  #stage {
+    padding: 4px;
   }
 
   .controls-grid {
