@@ -232,6 +232,7 @@
       var campFuel = 100;
       var rightMouseDown = false;
       var flares = []; // { x, y, radius, maxRadius, alpha }
+      var shadowOrbs = [];
       var inv = { wood: 1, fuel: 1, repair: 1 };
       var pickups = [];
       var tutStep1Done = false;
@@ -259,17 +260,32 @@
       function loadLevel(levelNum) {
         currentLevel = levelNum;
         level = Level.createDefaultLevel();
+        shadowOrbs = [];
         if (levelNum === 1) {
           // Tutorial night: one target at a time
           level.enemies = [Enemies.createEnemy("stalker", 100, 120, 0.85)];
           tutStep1Done = false;
           tutStep2Done = false;
           tutorialTimer = 65;
+        } else if (levelNum === 2) {
+          // Level 2: two simultaneous enemies from opposite directions
+          level.enemies = [
+            Enemies.createEnemy("stalker", 90, 280, 1.05),   // West
+            Enemies.createEnemy("mothWisp", 870, 280, 1.05), // East
+          ];
+          shadowOrbs = [
+            { x: 320, y: 180, vx: 68, vy: 46, radius: 11 },
+            { x: 640, y: 380, vx: -62, vy: -52, radius: 11 },
+          ];
         } else {
           level.enemies = Enemies.createWave(levelNum);
         }
 
         player = Player.createPlayer(level.spawn.x, level.spawn.y);
+        if (levelNum === 2) {
+          // Tighter flashlight cone on Level 2
+          player.flashlightHalfFov = 0.28;
+        }
         campHp = 100;
         campFuel = 100;
         flares = [];
@@ -350,8 +366,8 @@
         elapsed += dt;
         if (hitCooldown > 0) hitCooldown -= dt;
 
-        // Fuel burns gently during tutorial night (1.2/s), faster later (2.4/s)
-        var fuelBurnRate = currentLevel === 1 ? 1.2 : 2.4;
+        // Fuel burns gently during tutorial (1.2/s), faster on Level 2 (3.4/s)
+        var fuelBurnRate = currentLevel === 1 ? 1.2 : currentLevel === 2 ? 3.4 : 2.4;
         campFuel = Math.max(0, campFuel - fuelBurnRate * dt);
 
         if (currentLevel === 1) {
@@ -377,7 +393,7 @@
 
         // Player movement, sprint, states & sub-stepped collision
         keys["_ward"] = rightMouseDown;
-        // Gently slow player (0.62x) inside shadow briar thorn patches (no instant damage)
+        // Gently slow player (0.62x) inside shadow briar thorn patches or shadow orbs
         var inBriar = false;
         if (level.briars) {
           for (var br = 0; br < level.briars.length; br++) {
@@ -388,9 +404,25 @@
             }
           }
         }
+        var inShadowOrb = false;
+        for (var oi = 0; oi < shadowOrbs.length; oi++) {
+          var orb = shadowOrbs[oi];
+          orb.x += orb.vx * dt;
+          orb.y += orb.vy * dt;
+          if (orb.x < 80 || orb.x > level.width - 80) orb.vx *= -1;
+          if (orb.y < 80 || orb.y > level.height - 80) orb.vy *= -1;
+          if (Math.hypot(player.x - orb.x, player.y - orb.y) < orb.radius + player.radius + 4) {
+            inShadowOrb = true;
+            player.flashlightEnergy = Math.max(0, player.flashlightEnergy - 22 * dt);
+            if (player.flashlightEnergy <= 0) {
+              player.flashlightOn = false;
+              player.flashlightOverheated = true;
+            }
+          }
+        }
         var savedSpeed = player.speed;
         var savedSprint = player.sprintSpeed;
-        if (inBriar) {
+        if (inBriar || inShadowOrb) {
           player.speed = savedSpeed * 0.62;
           player.sprintSpeed = savedSprint * 0.62;
         }
@@ -567,6 +599,24 @@
             pctx.textAlign = "center";
             pctx.fillText("[E]", px, py - 13);
           }
+        }
+
+        // Moving shadow orbs (Level 2 hazard)
+        for (var oi = 0; oi < shadowOrbs.length; oi++) {
+          var orb = shadowOrbs[oi];
+          var ox = Math.round(orb.x);
+          var oy = Math.round(orb.y);
+          pctx.fillStyle = "rgba(88, 28, 135, 0.55)";
+          pctx.beginPath();
+          pctx.arc(ox, oy, orb.radius + 4, 0, Math.PI * 2);
+          pctx.fill();
+          pctx.fillStyle = "#1e1033";
+          pctx.beginPath();
+          pctx.arc(ox, oy, orb.radius, 0, Math.PI * 2);
+          pctx.fill();
+          pctx.strokeStyle = "#a855f7";
+          pctx.lineWidth = 1.5;
+          pctx.stroke();
         }
 
         // Night creatures (bodies under lighting)
