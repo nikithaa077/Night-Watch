@@ -128,6 +128,7 @@
   <script src="level.js"></script>
   <script src="lighting.js"></script>
   <script src="player.js"></script>
+  <script src="enemies.js"></script>
   <script>
     (function () {
       "use strict";
@@ -136,6 +137,7 @@
       var Level = window.NightWatch.Level;
       var Lighting = window.NightWatch.Lighting;
       var Player = window.NightWatch.Player;
+      var Enemies = window.NightWatch.Enemies;
 
       var canvas = document.getElementById("game-canvas");
       var ctx = canvas.getContext("2d");
@@ -217,13 +219,7 @@
       function loadLevel(levelNum) {
         currentLevel = levelNum;
         level = Level.createDefaultLevel();
-
-        // Scale enemy speed slightly on later shifts
-        var speedMult = 1 + (levelNum - 1) * 0.18;
-        for (var i = 0; i < level.enemies.length; i++) {
-          level.enemies[i].baseSpeed *= speedMult;
-          level.enemies[i].speed = level.enemies[i].baseSpeed;
-        }
+        level.enemies = Enemies.createWave(levelNum);
 
         player = Player.createPlayer(level.spawn.x, level.spawn.y);
         hitCooldown = 0;
@@ -318,54 +314,13 @@
           return;
         }
 
-        // Update shadow enemies
+        // Update creatures (campfire raid, separation, light burn/recoil/banish)
+        Enemies.updateEnemies(level.enemies, player, level, dt, elapsed);
+
+        // Contact damage against watchman
         for (var i = 0; i < level.enemies.length; i++) {
           var en = level.enemies[i];
-
-          var inBeam =
-            player.flashlightOn &&
-            Collision.isPointInCone(
-              player.x,
-              player.y,
-              player.angle,
-              player.flashlightHalfFov,
-              player.flashlightRange * 0.92,
-              en.x,
-              en.y,
-              level.walls
-            );
-
-          if (inBeam) {
-            en.stunned = Math.min(1, en.stunned + dt * 2.2);
-          } else {
-            en.stunned = Math.max(0, en.stunned - dt * 1.4);
-          }
-
-          var canSeePlayer =
-            Math.hypot(player.x - en.x, player.y - en.y) < 300 &&
-            Collision.hasLineOfSight(en.x, en.y, player.x, player.y, level.walls);
-
-          var tx, ty;
-          if (canSeePlayer) {
-            tx = player.x;
-            ty = player.y;
-          } else {
-            var wp = en.patrol[en.targetIdx];
-            tx = wp.x;
-            ty = wp.y;
-            if (Math.hypot(tx - en.x, ty - en.y) < 18) {
-              en.targetIdx = (en.targetIdx + 1) % en.patrol.length;
-            }
-          }
-
-          var dx = tx - en.x;
-          var dy = ty - en.y;
-          var dist = Math.hypot(dx, dy) || 1;
-          var moveSpeed = en.baseSpeed * (1 - en.stunned * 0.72);
-          en.x += (dx / dist) * moveSpeed * dt;
-          en.y += (dy / dist) * moveSpeed * dt;
-          Collision.resolveCircleWalls(en, level.walls, level.width, level.height);
-
+          if (en.banished) continue;
           if (
             hitCooldown <= 0 &&
             Collision.circleIntersectsCircle(
@@ -377,7 +332,8 @@
               en.radius
             )
           ) {
-            player.health = Math.max(0, player.health - 24);
+            var dmg = player.defending ? Math.round(en.damage * 0.35) : en.damage;
+            player.health = Math.max(0, player.health - dmg);
             hitCooldown = 0.85;
             if (player.health <= 0) {
               updateHud();
@@ -410,33 +366,15 @@
 
         Level.drawLevel(pctx, level, nowSec);
 
-        // Shadow enemies (integer-aligned positions)
-        for (var i = 0; i < level.enemies.length; i++) {
-          var en = level.enemies[i];
-          var ex = Math.round(en.x);
-          var ey = Math.round(en.y);
-          pctx.save();
-          pctx.translate(ex, ey);
-          pctx.fillStyle = en.stunned > 0.35 ? "#6366f1" : "#11131b";
-          pctx.beginPath();
-          pctx.arc(0, 0, Math.round(en.radius), 0, Math.PI * 2);
-          pctx.fill();
-          pctx.strokeStyle = en.stunned > 0.35 ? "#c7d2fe" : "#ef4444";
-          pctx.lineWidth = 2;
-          pctx.stroke();
-
-          pctx.fillStyle = en.stunned > 0.35 ? "#e0e7ff" : "#f87171";
-          pctx.beginPath();
-          pctx.arc(-5, -3, 2, 0, Math.PI * 2);
-          pctx.arc(5, -3, 2, 0, Math.PI * 2);
-          pctx.fill();
-          pctx.restore();
-        }
+        // Night creatures (bodies under lighting)
+        Enemies.drawEnemies(pctx, level.enemies, nowSec);
 
         // Watchman player (pixel-art directional sprite)
         if (player) {
           Player.drawPlayer(pctx, player, hitCooldown > 0.55);
           Lighting.renderLighting(pctx, lighting, level, player, nowSec);
+          // Glowing eyes & flashlight reveal overlays visible in darkness
+          Enemies.drawEnemiesOverlay(pctx, level.enemies);
         }
 
         pctx.restore();
