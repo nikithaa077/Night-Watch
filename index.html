@@ -159,6 +159,7 @@
   <script src="lighting.js"></script>
   <script src="player.js"></script>
   <script src="enemies.js"></script>
+  <script src="audio.js"></script>
   <script>
     (function () {
       "use strict";
@@ -168,6 +169,7 @@
       var Lighting = window.NightWatch.Lighting;
       var Player = window.NightWatch.Player;
       var Enemies = window.NightWatch.Enemies;
+      var AudioFX = window.NightWatch.Audio;
 
       var canvas = document.getElementById("game-canvas");
       var ctx = canvas.getContext("2d");
@@ -457,6 +459,7 @@
       }
 
       function startNewGame() {
+        AudioFX.unlock();
         loadLevel(1);
         transitionTo(STATES.PLAYING);
       }
@@ -540,6 +543,7 @@
           player.sprintSpeed = savedSprint * 0.62;
         }
         Player.updatePlayer(player, keys, mouse, level, dt);
+        AudioFX.playFootstep(dt, Math.hypot(player.vx, player.vy) > 16, !!keys["shift"]);
         player.speed = savedSpeed;
         player.sprintSpeed = savedSprint;
 
@@ -604,7 +608,10 @@
 
         // Update creatures (campfire raid, separation, light burn/recoil/banish)
         var banishedNow = Enemies.updateEnemies(level.enemies, player, level, dt, elapsed);
-        if (banishedNow > 0) score += banishedNow * 100;
+        if (banishedNow > 0) {
+          score += banishedNow * 100;
+          AudioFX.playEnemyBanish();
+        }
 
         // Contact damage against watchman & campfire raid damage
         for (var i = 0; i < level.enemies.length; i++) {
@@ -926,6 +933,7 @@
 
       function triggerFlare() {
         if (!player || state !== STATES.PLAYING) return;
+        AudioFX.playDefence();
         flares.push({ x: player.x, y: player.y, radius: 10, maxRadius: 150, alpha: 1 });
         for (var i = 0; i < level.enemies.length; i++) {
           var en = level.enemies[i];
@@ -1015,6 +1023,7 @@
       // UI buttons
       muteBtn.addEventListener("click", function () {
         muted = !muted;
+        AudioFX.setMuted(muted);
         muteBtn.textContent = muted ? "🔇" : "🔊";
       });
       pauseBtn.addEventListener("click", togglePause);
