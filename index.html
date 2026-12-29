@@ -305,6 +305,7 @@
       var tutStep2Done = false;
       var tutorialTimer = 65; // 1:05 tutorial night
       var score = 0;
+      var collectedCount = 0;
       var muted = false;
       var elapsed = 0;
       var lastTime = 0;
@@ -392,6 +393,7 @@
         if (levelNum === 1) {
           elapsed = 0;
           score = 0;
+          collectedCount = 0;
         }
         updateHud();
       }
@@ -436,6 +438,24 @@
         }
       }
 
+      function computePerformanceSummary() {
+        var survivalScore = Math.round(Math.max(0, player ? player.health : 0) * 4);
+        var resourceScore = collectedCount * 40;
+        var defenceScore = Math.round(Math.max(0, campHp) * 5 + Math.max(0, campFuel) * 2);
+        var total = score + survivalScore + resourceScore + defenceScore;
+        var rank =
+          total >= 1300 ? "S" :
+          total >= 1000 ? "A" :
+          total >= 750  ? "B" :
+          total >= 500  ? "C" : "D";
+        return (
+          "Rank " + rank + " · Total " + total +
+          " | Survival " + survivalScore +
+          " · Resources " + resourceScore +
+          " · Camp Defence " + defenceScore
+        );
+      }
+
       function startNewGame() {
         loadLevel(1);
         transitionTo(STATES.PLAYING);
@@ -472,7 +492,7 @@
             markLevelCompleted(1);
             updateHud();
             levelCompleteMessage.textContent =
-              "Tutorial Night complete! Ready for the full forest watch.";
+              "Tutorial Night complete! " + computePerformanceSummary();
             transitionTo(STATES.LEVEL_COMPLETE);
             return;
           }
@@ -572,11 +592,11 @@
           updateHud();
           if (currentLevel < TOTAL_LEVELS) {
             levelCompleteMessage.textContent =
-              "Level " + currentLevel + " secured in " + formatTime(elapsed) + ".";
+              "Level " + currentLevel + " secured! " + computePerformanceSummary();
             transitionTo(STATES.LEVEL_COMPLETE);
           } else {
             victoryMessage.textContent =
-              "All " + TOTAL_LEVELS + " watch shifts cleared in " + formatTime(elapsed) + ".";
+              "All " + TOTAL_LEVELS + " shifts cleared! " + computePerformanceSummary();
             transitionTo(STATES.VICTORY);
           }
           return;
@@ -891,6 +911,7 @@
           if (Math.hypot(player.x - pk.x, player.y - pk.y) < 42) {
             inv[pk.type]++;
             pk.respawn = 14; // slow respawn in seconds
+            collectedCount++;
             score += 25;
             return;
           }
