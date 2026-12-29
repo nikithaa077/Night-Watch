@@ -217,7 +217,7 @@
       };
 
       var MAX_DT = 0.05; // Clamp frame delta to 50ms
-      var TOTAL_LEVELS = 2;
+      var TOTAL_LEVELS = 3;
 
       var state = STATES.TITLE;
       var currentLevel = 1;
@@ -233,6 +233,7 @@
       var rightMouseDown = false;
       var flares = []; // { x, y, radius, maxRadius, alpha }
       var shadowOrbs = [];
+      var lanternPosts = [];
       var inv = { wood: 1, fuel: 1, repair: 1 };
       var pickups = [];
       var tutStep1Done = false;
@@ -261,6 +262,7 @@
         currentLevel = levelNum;
         level = Level.createDefaultLevel();
         shadowOrbs = [];
+        lanternPosts = [];
         if (levelNum === 1) {
           // Tutorial night: one target at a time
           level.enemies = [Enemies.createEnemy("stalker", 100, 120, 0.85)];
@@ -276,6 +278,19 @@
           shadowOrbs = [
             { x: 320, y: 180, vx: 68, vy: 46, radius: 11 },
             { x: 640, y: 380, vx: -62, vy: -52, radius: 11 },
+          ];
+        } else if (levelNum === 3) {
+          // Level 3: three simultaneous enemies + 4 emergency lantern posts
+          level.enemies = [
+            Enemies.createEnemy("stalker", 90, 120, 1.12),
+            Enemies.createEnemy("mothWisp", 870, 120, 1.12),
+            Enemies.createEnemy("wardenShade", 480, 480, 1.08),
+          ];
+          lanternPosts = [
+            { x: 260, y: 170, timer: 0 },
+            { x: 700, y: 170, timer: 0 },
+            { x: 260, y: 390, timer: 0 },
+            { x: 700, y: 390, timer: 0 },
           ];
         } else {
           level.enemies = Enemies.createWave(levelNum);
@@ -298,6 +313,14 @@
           { type: "fuel", x: 480, y: 130, respawn: 0 },
           { type: "repair", x: 640, y: 460, respawn: 0 },
         ];
+        if (levelNum === 3) {
+          // Extra fuel supplies on Level 3
+          pickups.push(
+            { type: "fuel", x: 160, y: 280, respawn: 0 },
+            { type: "fuel", x: 800, y: 280, respawn: 0 },
+            { type: "fuel", x: 480, y: 430, respawn: 0 }
+          );
+        }
         hitCooldown = 0;
         if (levelNum === 1) {
           elapsed = 0;
@@ -430,10 +453,15 @@
         player.speed = savedSpeed;
         player.sprintSpeed = savedSprint;
 
-        // Update pickup respawn timers
+        // Update pickup respawn timers & emergency lantern post domes
         for (var p = 0; p < pickups.length; p++) {
           if (pickups[p].respawn > 0) {
             pickups[p].respawn = Math.max(0, pickups[p].respawn - dt);
+          }
+        }
+        for (var lp = 0; lp < lanternPosts.length; lp++) {
+          if (lanternPosts[lp].timer > 0) {
+            lanternPosts[lp].timer = Math.max(0, lanternPosts[lp].timer - dt);
           }
         }
 
@@ -629,6 +657,51 @@
           // Glowing eyes & flashlight reveal overlays visible in darkness
           Enemies.drawEnemiesOverlay(pctx, level.enemies);
 
+          // Level 3 emergency lantern posts & 24s golden visibility domes
+          for (var lp = 0; lp < lanternPosts.length; lp++) {
+            var post = lanternPosts[lp];
+            var lpx = Math.round(post.x);
+            var lpy = Math.round(post.y);
+            if (post.timer > 0) {
+              var dome = pctx.createRadialGradient(lpx, lpy, 6, lpx, lpy, 115);
+              dome.addColorStop(0, "rgba(255, 215, 110, 0.32)");
+              dome.addColorStop(0.65, "rgba(255, 185, 80, 0.14)");
+              dome.addColorStop(1, "rgba(255, 170, 60, 0)");
+              pctx.fillStyle = dome;
+              pctx.beginPath();
+              pctx.arc(lpx, lpy, 115, 0, Math.PI * 2);
+              pctx.fill();
+
+              pctx.fillStyle = "#fde68a";
+              pctx.font = "bold 9px sans-serif";
+              pctx.textAlign = "center";
+              pctx.fillText(Math.ceil(post.timer) + "s", lpx, lpy - 12);
+            } else if (player && Math.hypot(player.x - post.x, player.y - post.y) < 42) {
+              pctx.fillStyle = "#fde68a";
+              pctx.font = "bold 9px sans-serif";
+              pctx.textAlign = "center";
+              pctx.fillText("[E] LIGHT", lpx, lpy - 12);
+            }
+            pctx.fillStyle = "#4b382a";
+            pctx.fillRect(lpx - 2, lpy - 8, 4, 14);
+            pctx.fillStyle = post.timer > 0 ? "#fbbf24" : "#64748b";
+            pctx.fillRect(lpx - 3, lpy - 10, 6, 5);
+          }
+
+          // Level 3 thick moving fog bands
+          if (currentLevel === 3) {
+            pctx.save();
+            for (var fg = 0; fg < 4; fg++) {
+              var fogY = 70 + fg * 125;
+              var fogX = ((nowSec * (18 + fg * 6) + fg * 210) % (level.width + 260)) - 130;
+              pctx.fillStyle = "rgba(180, 198, 224, 0.16)";
+              pctx.fillRect(Math.round(fogX - 180), fogY - 38, 360, 76);
+              pctx.fillStyle = "rgba(210, 222, 240, 0.1)";
+              pctx.fillRect(Math.round(fogX - 110), fogY - 22, 220, 44);
+            }
+            pctx.restore();
+          }
+
           // Forest-edge spawn warning rings (pulsing red/amber)
           var spawnEdges = [
             { x: 100, y: 120 },
@@ -724,6 +797,21 @@
 
       function interactWithWorld() {
         if (!player || state !== STATES.PLAYING) return;
+        // 0. Check emergency lantern posts (consumes fuel, 24s golden visibility dome)
+        for (var lp = 0; lp < lanternPosts.length; lp++) {
+          var post = lanternPosts[lp];
+          if (post.timer <= 0 && Math.hypot(player.x - post.x, player.y - post.y) < 46) {
+            if (inv.fuel > 0) {
+              inv.fuel--;
+              post.timer = 24;
+              return;
+            } else if (campFuel >= 15) {
+              campFuel = Math.max(0, campFuel - 15);
+              post.timer = 24;
+              return;
+            }
+          }
+        }
         // 1. Check nearby pickup first
         for (var p = 0; p < pickups.length; p++) {
           var pk = pickups[p];
