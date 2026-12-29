@@ -28,6 +28,14 @@
 
       <div class="hud-group">
         <div class="hud-metric">
+          <span>CAMP</span>
+          <strong id="camp-hp" class="accent">100</strong>
+        </div>
+        <div class="hud-metric">
+          <span>FUEL</span>
+          <strong id="camp-fuel" class="accent">100</strong>
+        </div>
+        <div class="hud-metric">
           <span>LVL</span>
           <strong id="level-indicator" class="accent">1 / 2</strong>
         </div>
@@ -157,6 +165,8 @@
       var healthBar = document.getElementById("health-bar");
       var staminaBar = document.getElementById("stamina-bar");
       var lightPctEl = document.getElementById("light-pct");
+      var campHpEl = document.getElementById("camp-hp");
+      var campFuelEl = document.getElementById("camp-fuel");
       var levelIndicatorEl = document.getElementById("level-indicator");
       var brazierCountEl = document.getElementById("brazier-count");
       var shiftTimerEl = document.getElementById("shift-timer");
@@ -197,6 +207,10 @@
       var mouse = { x: level.width / 2, y: level.height / 2, active: false };
 
       var player = null;
+      var campHp = 100;
+      var campFuel = 100;
+      var rightMouseDown = false;
+      var flares = []; // { x, y, radius, maxRadius, alpha }
       var elapsed = 0;
       var lastTime = 0;
       var hitCooldown = 0;
@@ -222,6 +236,9 @@
         level.enemies = Enemies.createWave(levelNum);
 
         player = Player.createPlayer(level.spawn.x, level.spawn.y);
+        campHp = 100;
+        campFuel = 100;
+        flares = [];
         hitCooldown = 0;
         if (levelNum === 1) {
           elapsed = 0;
@@ -243,6 +260,8 @@
         lightPctEl.textContent = player.flashlightOverheated
           ? "LOCK " + Math.round(player.flashlightEnergy) + "%"
           : Math.round(player.flashlightEnergy) + "%";
+        campHpEl.textContent = Math.round(campHp);
+        campFuelEl.textContent = Math.round(campFuel);
         levelIndicatorEl.textContent = currentLevel + " / " + TOTAL_LEVELS;
 
         var litCount = 0;
@@ -275,8 +294,28 @@
         elapsed += dt;
         if (hitCooldown > 0) hitCooldown -= dt;
 
+        // Fuel burns slowly over time; scale campfire light radius dynamically
+        campFuel = Math.max(0, campFuel - 2.4 * dt);
+        if (level.staticLights && level.staticLights[0]) {
+          var scale = 0.35 + (campFuel / 100) * 0.65;
+          level.staticLights[0].radius = Math.round(140 * scale);
+          level.staticLights[0].intensity = 0.18 + (campFuel / 100) * 0.32;
+        }
+        level.campFuel = campFuel;
+
         // Player movement, sprint, states & sub-stepped collision
+        keys["_ward"] = rightMouseDown;
         Player.updatePlayer(player, keys, mouse, level, dt);
+
+        // Update active flare pulses
+        for (var fl = flares.length - 1; fl >= 0; fl--) {
+          var flare = flares[fl];
+          flare.radius += 260 * dt;
+          flare.alpha = Math.max(0, 1 - flare.radius / flare.maxRadius);
+          if (flare.radius >= flare.maxRadius) {
+            flares.splice(fl, 1);
+          }
+        }
 
         // Relight braziers
         var interacting = !!keys["e"];
@@ -317,10 +356,28 @@
         // Update creatures (campfire raid, separation, light burn/recoil/banish)
         Enemies.updateEnemies(level.enemies, player, level, dt, elapsed);
 
-        // Contact damage against watchman
+        // Contact damage against watchman & campfire raid damage
         for (var i = 0; i < level.enemies.length; i++) {
           var en = level.enemies[i];
           if (en.banished) continue;
+
+          // Enemy reaches the central campfire (480, 280)
+          if (Math.hypot(en.x - 480, en.y - 280) < en.radius + 18) {
+            campHp = Math.max(0, campHp - en.damage * 0.45 * dt);
+            campFuel = Math.max(0, campFuel - 6 * dt);
+            if (campHp <= 0) {
+              updateHud();
+              gameOverMessage.textContent =
+                "The campfire was extinguished on Level " +
+                currentLevel +
+                " after " +
+                formatTime(elapsed) +
+                ".";
+              transitionTo(STATES.GAME_OVER);
+              return;
+            }
+          }
+
           if (
             hitCooldown <= 0 &&
             Collision.circleIntersectsCircle(
@@ -375,6 +432,18 @@
           Lighting.renderLighting(pctx, lighting, level, player, nowSec);
           // Glowing eyes & flashlight reveal overlays visible in darkness
           Enemies.drawEnemiesOverlay(pctx, level.enemies);
+
+          // Flare pulse rings
+          for (var fl = 0; fl < flares.length; fl++) {
+            var f = flares[fl];
+            pctx.save();
+            pctx.strokeStyle = "rgba(255, 224, 130, " + f.alpha.toFixed(3) + ")";
+            pctx.lineWidth = 3;
+            pctx.beginPath();
+            pctx.arc(Math.round(f.x), Math.round(f.y), Math.round(f.radius), 0, Math.PI * 2);
+            pctx.stroke();
+            pctx.restore();
+          }
         }
 
         pctx.restore();
@@ -398,6 +467,37 @@
         requestAnimationFrame(loop);
       }
 
+      function triggerFlare() {
+        if (!player || state !== STATES.PLAYING) return;
+        flares.push({ x: player.x, y: player.y, radius: 10, maxRadius: 150, alpha: 1 });
+        for (var i = 0; i < level.enemies.length; i++) {
+          var en = level.enemies[i];
+          if (en.banished) continue;
+          var dx = en.x - player.x;
+          var dy = en.y - player.y;
+          var d = Math.hypot(dx, dy);
+          if (d < 150) {
+            en.revealed = true;
+            en.hp -= 28;
+            var nd = d || 1;
+            en.x += (dx / nd) * 26;
+            en.y += (dy / nd) * 26;
+            if (en.hp <= 0) {
+              en.hp = 0;
+              en.banished = true;
+            }
+          }
+        }
+      }
+
+      function quickStoke() {
+        if (!player || state !== STATES.PLAYING) return;
+        if (Math.hypot(player.x - 480, player.y - 280) < 95) {
+          campFuel = Math.min(100, campFuel + 28);
+          campHp = Math.min(100, campHp + 10);
+        }
+      }
+
       // Input handlers
       window.addEventListener("keydown", function (e) {
         var k = e.key.toLowerCase();
@@ -409,8 +509,14 @@
         if (k === "p" || k === "escape") {
           togglePause();
         }
-        if ((k === "q" || k === "f") && state === STATES.PLAYING && player) {
+        if (k === "q" && state === STATES.PLAYING && player) {
           Player.toggleFlashlight(player);
+        }
+        if (k === "f" && state === STATES.PLAYING && player) {
+          quickStoke();
+        }
+        if (k === " " && state === STATES.PLAYING && player) {
+          triggerFlare();
         }
       });
 
@@ -425,11 +531,22 @@
         mouse.active = true;
       });
 
+      canvas.addEventListener("mousedown", function (e) {
+        if (e.button === 2) {
+          rightMouseDown = true;
+        } else if (e.button === 0 && state === STATES.PLAYING) {
+          triggerFlare();
+        }
+      });
+
+      window.addEventListener("mouseup", function (e) {
+        if (e.button === 2) {
+          rightMouseDown = false;
+        }
+      });
+
       canvas.addEventListener("contextmenu", function (e) {
         e.preventDefault();
-        if (state === STATES.PLAYING && player) {
-          Player.toggleFlashlight(player);
-        }
       });
 
       // UI buttons

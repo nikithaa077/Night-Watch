@@ -569,16 +569,18 @@
       ctx.fillRect(gx + 6, gy + 2, 2, 4);
     }
 
-    // Central campfire animated flame, smoke puffs & rising embers
+    // Central campfire animated flame, scaled by fuel level (0-100)
+    var fuelRatio = level.campFuel !== undefined ? Math.max(0.1, level.campFuel / 100) : 1;
     var cfx = 480;
     var cfy = 280;
-    var flickerH = Math.round(Math.sin(time * 12) * 2);
-    ctx.fillStyle = "rgba(255, 160, 60, 0.22)";
-    ctx.fillRect(cfx - 16, cfy - 16, 32, 32);
+    var flickerH = Math.round(Math.sin(time * 12) * 2 * fuelRatio);
+    var glowHalf = Math.round(10 + 10 * fuelRatio);
+    ctx.fillStyle = "rgba(255, 160, 60, " + (0.08 + 0.16 * fuelRatio).toFixed(3) + ")";
+    ctx.fillRect(cfx - glowHalf, cfy - glowHalf, glowHalf * 2, glowHalf * 2);
     ctx.fillStyle = "#ea580c";
-    ctx.fillRect(cfx - 5, cfy - 6 - flickerH, 10, 10 + flickerH);
+    ctx.fillRect(cfx - 5, cfy - Math.round(6 * fuelRatio) - flickerH, 10, Math.round(10 * fuelRatio) + flickerH);
     ctx.fillStyle = "#fbbf24";
-    ctx.fillRect(cfx - 3, cfy - 4 - flickerH, 6, 7 + flickerH);
+    ctx.fillRect(cfx - 3, cfy - Math.round(4 * fuelRatio) - flickerH, 6, Math.round(7 * fuelRatio) + flickerH);
     ctx.fillStyle = "#fef3c7";
     ctx.fillRect(cfx - 1, cfy - 2, 2, 4);
 

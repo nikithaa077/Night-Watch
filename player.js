@@ -67,7 +67,8 @@
     if (keys["a"] || keys["arrowleft"]) mx -= 1;
     if (keys["d"] || keys["arrowright"]) mx += 1;
 
-    var defending = !!keys[" "];
+    // Ward shield blocking via C / K / Right-Click
+    var defending = !!(keys["c"] || keys["k"] || keys["_ward"]);
     player.defending = defending;
 
     var moving = mx !== 0 || my !== 0;
